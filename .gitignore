@@ -40,5 +40,10 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+.claude/rules/rocketride.md
+.github/copilot-instructions.md
+
 .kiro/settings/
 .vscode/
+.rocketride/
+.env

@@ -24,6 +24,7 @@ import {
   TRUNCATION_LIMIT,
 } from "@/utils/contentDiff";
 import { looksLikeBase64, decodeBase64ToText } from "@/utils/base64";
+import { buildCurlCommand } from "@/utils/curlCommand";
 import { normalizeTiming } from "@/utils/perfStats";
 import { TIMING_PHASES } from "@/components/timingPhases";
 import { PageShell } from "@/components/shell/PageShell";
@@ -113,6 +114,7 @@ function EntryDetailPageContent() {
       <SummaryCard entry={entry} />
       <PerformanceCard entry={entry} comparison={comparison} />
       <RequestCard entry={entry} />
+      <CurlCard entry={entry} />
       <ResponseCard entry={entry} />
       <ContentCard entry={entry} />
     </Shell>
@@ -573,6 +575,49 @@ function ResponseCard({ entry }: { entry: EntryRecord }) {
           </KvSubsection>
         )}
       </div>
+    </section>
+  );
+}
+
+function CurlCard({ entry }: { entry: EntryRecord }) {
+  const [open, setOpen] = useState(false);
+  const curl = useMemo(() => buildCurlCommand(entry), [entry]);
+
+  return (
+    <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="w-full flex items-center justify-between px-5 py-3 text-left group"
+        aria-expanded={open}
+      >
+        <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider group-hover:text-blue-700 dark:group-hover:text-blue-300 transition-colors">
+          cURL Command
+        </h3>
+        <span className="text-xs text-slate-500 dark:text-slate-500">
+          {open ? "Hide" : "Show"}
+        </span>
+      </button>
+      {open && (
+        <div className="border-t border-slate-200 dark:border-slate-800 px-5 py-4 space-y-3">
+          <p className="text-xs text-slate-600 dark:text-slate-500">
+            Reproduces this request. Paste into your terminal.
+            {entry.method !== "GET" && (
+              <span className="ml-1 text-amber-600 dark:text-amber-400">
+                Request body was not captured — add{" "}
+                <code className="font-mono">--data</code> or{" "}
+                <code className="font-mono">--data-binary</code> if needed.
+              </span>
+            )}
+          </p>
+          <div className="flex items-center justify-end">
+            <CopyButton text={curl} />
+          </div>
+          <pre className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-3 overflow-x-auto text-xs font-mono text-slate-800 dark:text-slate-200 whitespace-pre">
+            {curl}
+          </pre>
+        </div>
+      )}
     </section>
   );
 }
