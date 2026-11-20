@@ -46,7 +46,7 @@ After upload, the **home page** prioritizes a quick insight strip (totals, optio
 
 ### 1.3d Client-side security hardening
 
-- **`?expand=` length cap** — `parseExpandParam()` (`utils/queryParams.ts`) returns `""` when the param exceeds 512 characters. Applied on `/cors`, `/kv-search`, `/mime-mismatch`, `/cache-validator`, and `/anomalies/[category]`.
+- **`?expand=` length cap** — `parseExpandParam()` (`utils/queryParams.ts`) returns `""` when the param exceeds 512 characters. Applied on `/cors`, `/kv-search`, `/mime-mismatch`, `/cache-validator`, `/anomalies/[category]`, and `/redirects`.
 - **kv-search regex budget** — regex mode (`utils/kvSearch.ts`) enforces a 50 ms per-haystack CPU budget and a 1000-match cap. On timeout the search returns no hits and surfaces an inline error (`Pattern timed out — simplify the regex or narrow scope`).
 - **Safe external navigation** — `/compare` renders the page-title URL as a clickable `<a>` only when `isNavigableHttpUrl()` (`utils/safeUrl.ts`) accepts it (`http:` / `https:`). Other schemes (`javascript:`, `data:`, …) render as plain text.
 
@@ -77,6 +77,7 @@ After upload, the **home page** prioritizes a quick insight strip (totals, optio
 | HTTP method      | `entry.request.method`                                                                                                        |
 | Status code      | `entry.response.status`                                                                                                       |
 | Status text      | `entry.response.statusText`                                                                                                   |
+| Redirect URL     | `entry.response.redirectURL` (optional on `EntryRecord`; redirect chaining also reads `Location` — see §4.17)                 |
 | Content type     | `entry.response.content.mimeType` (normalized, see 2.2)                                                                       |
 | Content size     | `entry.response.content.size`                                                                                                 |
 | Body size        | `entry.response.bodySize`                                                                                                     |
@@ -195,6 +196,7 @@ Horizontal link group (always visible when data is loaded):
 | MIME mismatch | `/mime-mismatch` — badge = mismatch count or **clear** |
 | Cache validator | `/cache-validator` — badge = path groups with ETag/LM drift or **clear** |
 | Anomalies | `/anomalies` — badge = unique paths with any anomaly or **clear** |
+| Redirects | `/redirects` — badge = broken-chain count when any, else total chains, or **clear** |
 | Content diff (legacy) | `/content-diff` → redirects to `/entry-diff?section=content` |
 | Header diff (legacy) | `/header-diff` → redirects to `/entry-diff?section=headers` |
 
@@ -237,7 +239,7 @@ On the home page the table is hidden behind **Full metrics table** (toggle); exp
 
 ## 4. Details Pages and Tool Routes
 
-Sections **4.1–4.5** describe `/details` query-param views. Sections **4.6–4.16** describe standalone tool routes (`/file`, `/compare`, `/cors`, …). All tool pages use the shared **`PageShell`** (`AppHeader`, back link, optional crumb, `EmptyState`, `LoadingState`).
+Sections **4.1–4.5** describe `/details` query-param views. Sections **4.6–4.17** describe standalone tool routes (`/file`, `/compare`, `/cors`, `/redirects`, …). All tool pages use the shared **`PageShell`** (`AppHeader`, back link, optional crumb, `EmptyState`, `LoadingState`).
 
 ### 4.1 `/details` common elements
 
@@ -645,7 +647,7 @@ Free-text search over **response bodies** — the body-content counterpart to `/
 ### 4.15 Pagination
 
 - Flat entry tables (status and content type views) are paginated at 50 rows per page.
-- `/kv-search` results and `/cors` CORS requests inventory use the same 50-row page size.
+- `/kv-search` results, `/cors` CORS requests inventory, and `/redirects` chains table use the same 50-row page size.
 - Previous / Next controls and a "current / total" (or range) indicator are shown when more than one page exists.
 - Page resets to 1 when the search query or filter set changes (`?expand=` may jump to a later page on load).
 
@@ -669,6 +671,7 @@ Backed by the pure helpers in `utils/entryStats.ts`:
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Title block      | Method · `StatusBadge` · full URL · originating file name + index · started timestamp (UTC).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Summary card     | KPI strip: total time · content size · content type · transferred bytes · throughput (when computable) · connection-reuse hint.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Redirect chain card | Shown only when `findChainForEntry` returns a chain for this entry (§4.17). Timeline of hops (method · status · URL · Location); expandable hop-to-hop Δ via `HeaderDiffView`; **View in Redirects →** deep-links to `/redirects?file=&expand=`. |
 | Performance card | Stacked timing bar reusing `components/timingPhases.ts`. Phase grid showing each phase ms + share-of-total. `Blocked` row when present. **Context strip** that places this entry's `time` and `contentSize` against the file's P50 / P95 / P99 time and median / P90 size, with tinted chips driven by `timeRank` / `sizeRank` (`faster-than-p50` green → `slower-than-p99` red). A **HintsRow** of always-rendered chips: green `Reused connection` vs. slate `New connection` (driven by `reusedConnection(timings)` — see helper definition above), `<KB/s>` throughput (when `throughputKBps` is non-null), `Cache-Control: <value>` (when the response header is present), and `X-From-Cache: <value>` (when the proxy/SW header is present). |
 | Request card     | Three subsections (Headers · Cookies · Query string). Headers table sortable a–z (column header toggle: HAR order ↔ case-insensitive a–z). Cookies and query string share the same `CookieTable` component.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | cURL Command card | Collapsible (**Show / Hide**). Generates a POSIX multi-line `curl` command via `buildCurlCommand` (`utils/curlCommand.ts`): `-X METHOD` (omitted for GET), `--compressed` when `Accept-Encoding` was in the request, one `-H 'Name: Value'` per request header (single-quoted; `Host`, `Content-Length`, `Transfer-Encoding`, `Connection` skipped), and the single-quoted URL. For POST / PUT / PATCH / DELETE an amber inline note + `# NOTE` comment states the request body was not captured (`EntryRecord` does not store `postData`). A `CopyButton` copies the full command to the clipboard. |
@@ -691,6 +694,39 @@ Backed by the pure helpers in `utils/entryStats.ts`:
 - `/compare` (`app/compare/page.tsx`) — every expanded per-entry header row carries a `Detail →` link to `/entry/{harFileIndex}/{indexInFile}` (uses `stopPropagation` so it doesn't toggle the expand panel).
 - `/kv-search` (`app/kv-search/page.tsx`) — the full URL inside the expanded panel deep-links to `/entry/{harFileIndex}/{indexInFile}` (see §4.13).
 - `/cors` (`app/cors/page.tsx`) — issues table URL cell, handshake panel **Open entry detail →** affordance, and preflight-pair URL rows all deep-link to `/entry/{fileIndex}/{entryIndex}` (see §4.12).
+- `/redirects` (`app/redirects/page.tsx`) — start/final URL cells and expanded hop rows deep-link to `/entry/{harFileIndex}/{indexInFile}` (see §4.17).
+
+### 4.17 Redirects hub (`/redirects`)
+
+Reconstructs HTTP redirect chains from loaded HAR entries so users can follow 3xx → next-request flows and inspect how request/response headers and cookies change hop to hop.
+
+Backed by the pure analyzer in `utils/redirectAnalysis.ts`:
+
+- `isRedirectStatus(status)` — `300–399` except **304** (Not Modified is not a Location follow).
+- `resolveRedirectTarget(entry)` — prefers non-empty `entry.redirectURL`, else `Location` response header; relative values resolve with `new URL(raw, entry.url)`.
+- `redirectUrlKey(url)` — origin + path + search; drops fragment; collapses trailing slash (same idea as CORS `pairUrlKey`).
+- `findRedirectFollowUp(hop, entries, used)` — closest unused same-file candidate matching the target key, start time ≥ hop start, within `REDIRECT_PAIR_WINDOW_MS` (10 s). Method is **not** required to match (browsers may change POST→GET on 302/303).
+- `analyzeFileRedirects` / `analyzeStoreRedirects` — walk entries in order; each redirect not already consumed as a follow-up starts a chain (`MAX_CHAIN_LENGTH` = 20). Last hop still 3xx ⇒ `broken: true`.
+- Hop-to-hop `HopDelta` — `urlChanged`, `methodChanged`, plus `computeHeaderDiff` for request/response headers and cookies.
+- `findChainForEntry(report, harFileIndex, indexInFile)` — used by the entry-detail card.
+
+**URL state:** `?file=all|<index>&broken=0|1&expand=<fileIndex>:<rootIndex>` — defaults normalised out; `?expand=` via `parseExpandParam` (§1.3d).
+
+**UI:**
+
+| Element | Behaviour |
+| ------- | --------- |
+| Page title | **Redirects** — subtitle with chain / hop / broken counts for the scoped files |
+| Scope bar | File chips (with per-file chain counts) + **Broken chains only** checkbox |
+| KPI cards | Chains · Redirect hops · Broken chains · Longest chain |
+| Chains table | Paginated (50 rows): start URL · final URL · status badges · hop count · total time · Complete/Broken. Row expand shows shared `RedirectChainPanel` (timeline + expandable Δ). Start/final URLs deep-link to entry detail |
+
+**Discovery:**
+
+- Home **Tools → Redirects** (§3.3) whenever ≥ 1 file is loaded; badge = `brokenCount` when > 0, else `chainCount`, or **clear**.
+- Entry detail **Redirect chain** card + **View in Redirects →** when the entry belongs to a chain (§4.16).
+
+**Fixture:** `sample-hars/fixture-redirects.har` (see `sample-hars/README.md`) — multi-hop login (relative Location + cookie + cross-origin), POST→GET checkout, and a broken legacy redirect. Regenerate via `node scripts/generate-fixture-redirects.mjs`. Tests: `__tests__/redirectAnalysis.test.ts`, `__tests__/fixtureRedirects.test.ts`.
 
 ---
 
@@ -744,6 +780,10 @@ Browser FileReader API  (or Web Worker when enabled — §1.3b)
        ├── Anomalies hub + categories— analyzeStore(analyses) → status/size/
        │                            encoding/cache-policy path groups
        │
+       ├── Redirects hub           — analyzeStoreRedirects(analyses)
+       │                            → ChainsTable + RedirectChainPanel
+       │                            (hop Δ via computeHeaderDiff)
+       │
        ├── CORS page               — analyzeStore(analyses) → CorsReport
        │                            → IssuesTable + CorsRequestsTable
        │                            + HandshakePanel + PreflightPairsSection
@@ -755,8 +795,9 @@ Browser FileReader API  (or Web Worker when enabled — §1.3b)
        └── Entry detail page       — getEntryByPosition(store, fileIndex, indexInFile)
                                     → useEntryBody(entry) when needed
                                     → compareEntryToFile(entry, file)
-                                    → SummaryCard + PerformanceCard
-                                    + RequestCard + ResponseCard + ContentCard
+                                    → SummaryCard + RedirectChainCard
+                                    + PerformanceCard + RequestCard
+                                    + ResponseCard + ContentCard
 ```
 
 All routes share **`PageShell`** (`AppHeader`, back link, crumb) and common empty/loading states.
@@ -772,7 +813,7 @@ All routes share **`PageShell`** (`AppHeader`, back link, crumb) and common empt
 | Storage limits | IndexedDB v2: metadata hot blob + per-body cold keys; quota errors surface inline on save. Legacy v1 stores migrate on load when possible.                                    |
 | Accessibility  | Semantic HTML table elements; keyboard-navigable sort headers and pagination controls                                                                                        |
 | Responsiveness | Horizontally scrollable tables on narrow viewports; shared shell with sticky header across tool pages                                                                          |
-| Testing        | `npm test` runs Vitest unit + RTL smoke tests (334+ at v0.2.0); `fixture-audits.har` covered in `__tests__/fixtureAudits.test.ts` |
+| Testing        | `npm test` runs Vitest unit + RTL smoke tests; fixtures: `fixture-audits.har` (`__tests__/fixtureAudits.test.ts`), `fixture-redirects.har` (`__tests__/fixtureRedirects.test.ts` + `__tests__/redirectAnalysis.test.ts`) |
 | Toolchain      | Tailwind CSS 4.3.3 via `@tailwindcss/postcss`; Node 22 LTS for production deploy (`Dockerfile`, `deploy-vm.sh`); Tailwind ≥ 4.3.1 on Node 26+ avoids `DEP0205` build deprecation noise |
 
 ---

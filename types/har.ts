@@ -70,6 +70,11 @@ export interface EntryRecord {
   method: string;
   status: number;
   statusText: string;
+  /**
+   * HAR `response.redirectURL` when present. May be empty; prefer
+   * `Location` response header when chaining redirects.
+   */
+  redirectURL?: string;
   contentType: string;
   /** Normalized `response.content.mimeType` from the HAR. */
   contentMimeType: string;

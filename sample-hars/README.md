@@ -12,6 +12,31 @@ Small captures for manual smoke tests and automated fixture checks. Upload in th
 
 These are **clean** captures — they do not intentionally trigger audit findings.
 
+## Redirect fixture (`fixture-redirects.har`)
+
+Single-file fixture for the **Redirects** hub (`/redirects`) and the entry-detail **Redirect chain** card. Regenerate:
+
+```bash
+node scripts/generate-fixture-redirects.mjs
+```
+
+Hosts: `https://shop.example`, `https://auth.example`.
+
+| Chain | Hops | What to notice |
+| ----- | ---- | -------------- |
+| `/start` → `/mid` → `auth.example/done` | 302 → 301 → 200 | Relative `Location`, `Set-Cookie` → `Cookie`, cross-origin final |
+| `POST /checkout` → `GET /thank-you` | 303 → 200 | Method change + order cookie |
+| `/legacy` → *(missing)* | 302 only | **Broken** chain (no follow-up in HAR) |
+
+### Quick manual smoke
+
+1. Upload `fixture-redirects.har` at `/`.
+2. Tools → **Redirects** (badge shows chain / broken count).
+3. Expand the login chain — hop-to-hop Δ shows cookie/header changes.
+4. Open `/entry/0/0` (`/start`) — Redirect chain card + **View in Redirects →**.
+
+Automated coverage: `__tests__/fixtureRedirects.test.ts`.
+
 ## Audit fixture (`fixture-audits.har`)
 
 Single-file fixture with **intentional** triggers for MIME mismatch, cache validator, anomalies, and Content-Type resolution. Regenerate after editing rules:

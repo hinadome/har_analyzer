@@ -14,6 +14,7 @@ import { TruncationNotice } from "@/components/content-diff/ContentDiffPanels";
 import { ContentTypeSummary } from "@/components/shared/ContentTypeDisplay";
 import { PageTitle as MimePageTitle } from "@/components/mime-mismatch/MismatchPanels";
 import { PageTitle as CacheValidatorPageTitle } from "@/components/cache-validator/ValidatorPanels";
+import { PageTitle as RedirectsPageTitle } from "@/components/redirects/RedirectPanels";
 import { HubTitle } from "@/components/anomalies/HubPanels";
 import { UrlPathPicker } from "@/components/shared/UrlPathPicker";
 import type { HarAnalysis } from "@/types/har";
@@ -294,6 +295,28 @@ describe("mime-mismatch landmark", () => {
     );
     expect(
       screen.getByRole("heading", { name: "MIME mismatch" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("redirects landmark", () => {
+  it("PageTitle names the tool", () => {
+    render(
+      <RedirectsPageTitle
+        fileCount={1}
+        report={{
+          files: [],
+          chains: [],
+          chainCount: 2,
+          hopCount: 3,
+          brokenCount: 1,
+        }}
+        visibleCount={2}
+        scope="all"
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Redirects" }),
     ).toBeInTheDocument();
   });
 });

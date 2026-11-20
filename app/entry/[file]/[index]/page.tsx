@@ -31,6 +31,7 @@ import { PageShell } from "@/components/shell/PageShell";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadingState } from "@/components/shell/LoadingState";
 import { useEntryBody } from "@/hooks/useEntryBody";
+import { RedirectChainCard } from "@/components/redirects/RedirectChainCard";
 import type { EntryRecord, HarHeader } from "@/types/har";
 
 export default function EntryDetailPage() {
@@ -112,6 +113,12 @@ function EntryDetailPageContent() {
         fileName={analysis.fileName}
       />
       <SummaryCard entry={entry} />
+      <RedirectChainCard
+        entries={analysis.entries}
+        harFileIndex={fileIndex}
+        harFileName={analysis.fileName}
+        indexInFile={indexInFile}
+      />
       <PerformanceCard entry={entry} comparison={comparison} />
       <RequestCard entry={entry} />
       <CurlCard entry={entry} />

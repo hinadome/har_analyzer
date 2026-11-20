@@ -21,6 +21,7 @@ import { analyzeStore as analyzeCorsStore } from "@/utils/corsAnalysis";
 import { analyzeStore as analyzeMimeMismatchStore } from "@/utils/mimeMismatch";
 import { analyzeStore as analyzeCacheValidatorStore } from "@/utils/cacheValidator";
 import { analyzeStore as analyzeAnomaliesStore } from "@/utils/anomalies";
+import { analyzeStoreRedirects } from "@/utils/redirectAnalysis";
 import { computeHomeInsights } from "@/utils/homeInsights";
 import {
   isRedactSecretsEnabled,
@@ -58,6 +59,11 @@ export default function HomePage() {
 
   const anomaliesReport = useMemo(
     () => (analyses.length > 0 ? analyzeAnomaliesStore(analyses) : null),
+    [analyses],
+  );
+
+  const redirectsReport = useMemo(
+    () => (analyses.length > 0 ? analyzeStoreRedirects(analyses) : null),
     [analyses],
   );
 
@@ -335,6 +341,20 @@ export default function HomePage() {
                     {insights.anomalies.uniquePathCount}
                   </span>
                 ) : insights.anomalies ? (
+                  <span className="text-[10px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400 font-semibold">
+                    clear
+                  </span>
+                ) : null}
+              </Link>
+              <Link href="/redirects" className={toolLinkClass}>
+                Redirects
+                {redirectsReport && redirectsReport.chainCount > 0 ? (
+                  <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">
+                    {redirectsReport.brokenCount > 0
+                      ? redirectsReport.brokenCount
+                      : redirectsReport.chainCount}
+                  </span>
+                ) : redirectsReport ? (
                   <span className="text-[10px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400 font-semibold">
                     clear
                   </span>

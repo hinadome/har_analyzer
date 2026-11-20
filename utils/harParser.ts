@@ -71,6 +71,7 @@ export function analyzeHar(
     const method = entry.request?.method ?? "";
     const status = entry.response?.status ?? 0;
     const statusText = entry.response?.statusText ?? "";
+    const redirectURL = entry.response?.redirectURL ?? "";
     const requestHeaders = entry.request?.headers ?? [];
     const responseHeaders = entry.response?.headers ?? [];
     const resolved = resolveContentType(
@@ -115,6 +116,7 @@ export function analyzeHar(
       method,
       status,
       statusText,
+      redirectURL,
       contentType,
       contentMimeType: resolved.contentMimeType,
       headerContentType: resolved.headerContentType,

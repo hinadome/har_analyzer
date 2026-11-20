@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Redirect chain analysis** — reconstructs HTTP 3xx → follow-up request flows so you can see how URL, method, headers, and cookies change across hops.
+  - Pure analyzer in `utils/redirectAnalysis.ts` (`analyzeStoreRedirects`, `analyzeFileRedirects`, `findChainForEntry`, `resolveRedirectTarget`). Links hops by resolving `response.redirectURL` or the `Location` header (relative → absolute against the request URL), matching the closest unused same-file follow-up within a 10 s window window (method need not match — POST→GET on 302/303 is allowed and flagged). Status **304** is excluded. Chains cap at 20 hops; a last hop that is still 3xx is marked **broken**.
+  - `EntryRecord.redirectURL` persisted from HAR `response.redirectURL` in `analyzeHar` (Location header remains the fallback when empty).
+  - Hop-to-hop Δ reuses `computeHeaderDiff` (request/response headers and cookies: equal / changed / added / removed).
+  - **Entry detail card** (`RedirectChainCard` on `/entry/[file]/[index]`) — appears under Summary when the entry belongs to a chain; timeline of hops with Location targets, expandable Δ panels via `HeaderDiffView`, and **View in Redirects →** deep link.
+  - **Redirects hub** (`/redirects`) — KPI cards (chains · redirect hops · broken · longest), file scope + **Broken chains only** filter, paginated chains table (start/final URL, status badges, hop count, time). Expand a row for the shared `RedirectChainPanel` timeline. URL state: `?file=all|<index>&broken=0|1&expand=<fileIndex>:<rootIndex>` (`?expand=` capped at 512 chars).
+  - Home **Tools → Redirects** badge = broken count when any, else chain count (or **clear**).
+  - Fixture: `sample-hars/fixture-redirects.har` (regenerate via `node scripts/generate-fixture-redirects.mjs`); coverage in `__tests__/fixtureRedirects.test.ts` and `__tests__/redirectAnalysis.test.ts`.
 - **Content Search page (`/content-search`)** — free-text search over **response bodies**, the body-content counterpart to `/kv-search` (which searches headers and cookies). Fills the gap previously called out as out-of-scope for kv-search.
   - Pure search engine in `utils/contentSearch.ts` (`searchContent`, `buildSnippets`, `contentEntryId`). Reuses `compileMatcher` from `utils/kvSearch.ts`, so **contains / exact / regex** modes, the case-sensitive toggle, and the regex CPU budget (50 ms / 1000 matches per body, surfaced as a timeout error instead of freezing the tab) are shared. The engine runs over `{ entry, body }` records and returns per-entry match counts plus display **snippets** (a context window around each match; overlapping windows are merged, snippet count capped per entry). `ContentSearchSummary` tracks hits, total matches, files touched, bodies searched, and entries without a captured body.
   - **On-demand body loading** — response bodies live under cold IndexedDB keys (store v2), so `app/content-search/page.tsx` only loads bodies for entries that pass the optional `URL contains` pre-filter **and** have a captured body (`hasResponseBody`). Bodies are fetched via `loadEntryBodyAsync` once a search needle is present and cached by `bodyId` across searches (no re-fetch). A "Loading bodies…" indicator shows while fetching.
@@ -22,7 +30,7 @@
 
 ### Changed
 
-- **Home Tools row order** — tools are now grouped as navigate → search → audit: **Performance overview · Pair diff · Entry diff · Search content · Search headers/cookies · CORS · MIME mismatch · Cache validator · Anomalies** (previously CORS and the search tools sat between Pair diff and Entry diff). Conditional visibility is unchanged — Pair diff still requires ≥ 2 files and CORS still requires cross-origin traffic. `README.md` usage step 3 and `spec.md` §3.3 synced to the new order (§3.3 also gains the previously missing **Search content** row).
+- **Home Tools row order** — tools are now grouped as navigate → search → audit: **Performance overview · Pair diff · Entry diff · Search content · Search headers/cookies · CORS · MIME mismatch · Cache validator · Anomalies · Redirects** (previously CORS and the search tools sat between Pair diff and Entry diff). Conditional visibility is unchanged — Pair diff still requires ≥ 2 files and CORS still requires cross-origin traffic. `README.md` usage step 3 and `spec.md` §3.3 synced to the new order (§3.3 also gains **Search content** and **Redirects**).
 - **Tools label** — the response-body search pill reads **Search content** (was "Content search"), aligning with the neighbouring **Search headers/cookies** verb-first phrasing. Route (`/content-search`) and page title ("Content Search") unchanged.
 
 ### Fixed
@@ -39,6 +47,9 @@
 - Added 5 tests in `__tests__/hostname.test.ts` (Vitest, node env) — `hostOf` (host + port extraction, fallback for unparseable / relative URLs) and `groupByHostname` (alphabetical host order, input order preserved within a host, fallback-host bucketing, empty input).
 - Added 2 tests in `__tests__/contentDiff.test.ts` for the intra-line diff cap — a paired line over `INTRA_LINE_DIFF_MAX` yields removed/added lines with **empty** `spans` and returns effectively instantly (no O(n·m) freeze); short paired lines still produce intra-line spans.
 - Added 11 tests in `__tests__/curlCommand.test.ts` (Vitest, node env) — GET omits `-X`, non-GET includes `-X METHOD`, URL single-quoted, `&` in query string safe, `-H` per header, skipped headers (`Host` / `Content-Length` / `Transfer-Encoding` / `Connection`), `--compressed` present/absent, `# NOTE` on body methods, no note on GET, single-quote escaping in header values.
+- Added 15 tests in `__tests__/redirectAnalysis.test.ts` (Vitest, node env) — redirect status gating (excludes 304), URL key normalization, Location / `redirectURL` resolution (relative + absolute), follow-up pairing + time window, multi-hop chain + cookie Δ, broken chain, POST→GET method change, `findChainForEntry`.
+- Added 5 tests in `__tests__/fixtureRedirects.test.ts` — `fixture-redirects.har` loads with 3 chains (login multi-hop, checkout method-change, broken legacy).
+- Added Redirects `PageTitle` landmark smoke in `__tests__/ui-smokes.test.tsx`.
 
 ## [0.2.0]
 
