@@ -4,10 +4,15 @@ import { useState, useMemo, Suspense } from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { HarAnalysis, EntryRecord } from "@/types/har";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { formatBytes, formatTime } from "@/utils/harParser";
 import { computePerfStats, computeTimingAvgs } from "@/utils/perfStats";
 import { isCrossOrigin } from "@/utils/corsAnalysis";
+import {
+  countSlowEntries,
+  DEFAULT_SLOW_MS,
+  isSlowEntry,
+} from "@/utils/slowRequests";
 import StatusBadge from "@/components/StatusBadge";
 import { statusColorClass } from "@/components/StatusBadge";
 import { TIMING_PHASES } from "@/components/timingPhases";
@@ -46,28 +51,41 @@ function FileDetailPageContent() {
   const fileIndex = parseInt(params.index ?? "0", 10);
   const searchParams = useSearchParams();
   const initialSearch = searchParams.get("search") ?? "";
+  const initialSlowOnly =
+    searchParams.get("slow") === "1" || searchParams.get("minTime") === "3000";
 
-  const { store, isLoading } = useHarStore();
-  const analysis = store?.analyses[fileIndex] ?? null;
-  const notFound = !isLoading && !analysis;
+  const { analyses, unfilteredAnalyses, isLoading, domain, domainFilterActive } =
+    useScopedAnalyses();
+  const analysis = analyses[fileIndex] ?? null;
+  const notFound = !isLoading && !unfilteredAnalyses[fileIndex];
 
   const [sortField, setSortField] = useState<SortField>("url");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [search, setSearch] = useState(initialSearch);
+  const [slowOnly, setSlowOnly] = useState(initialSlowOnly);
   const [page, setPage] = useState(1);
   const pageSize = 50;
 
+  const slowCount = useMemo(
+    () => (analysis ? countSlowEntries([analysis], DEFAULT_SLOW_MS) : 0),
+    [analysis],
+  );
+
   const filtered = useMemo<EntryRecord[]>(() => {
     if (!analysis) return [];
-    if (!search.trim()) return analysis.entries;
+    let rows = analysis.entries;
+    if (slowOnly) {
+      rows = rows.filter((e) => isSlowEntry(e, DEFAULT_SLOW_MS));
+    }
+    if (!search.trim()) return rows;
     const q = search.trim().toLowerCase();
-    return analysis.entries.filter(
+    return rows.filter(
       (e) =>
         e.url.toLowerCase().includes(q) ||
         e.contentType.toLowerCase().includes(q) ||
         String(e.status).includes(q),
     );
-  }, [analysis, search]);
+  }, [analysis, search, slowOnly]);
 
   const sorted = useMemo<EntryRecord[]>(() => {
     return [...filtered].sort((a, b) => {
@@ -172,6 +190,20 @@ function FileDetailPageContent() {
           <div className="flex items-center gap-3 mt-1 flex-wrap">
             <p className="text-slate-600 dark:text-slate-500 text-sm">
               File index {fileIndex}
+              {domainFilterActive ? (
+                <>
+                  {" "}
+                  · domain{" "}
+                  <span className="font-mono text-slate-700 dark:text-slate-300">
+                    {domain}
+                  </span>
+                  {unfilteredAnalyses[fileIndex] &&
+                  unfilteredAnalyses[fileIndex].totalRequests !==
+                    analysis.totalRequests
+                    ? ` (${analysis.totalRequests.toLocaleString()} of ${unfilteredAnalyses[fileIndex].totalRequests.toLocaleString()} reqs)`
+                    : null}
+                </>
+              ) : null}
             </p>
             {crossOriginCount > 0 && (
               <Link
@@ -189,6 +221,27 @@ function FileDetailPageContent() {
               title="Search this file's headers and cookies"
             >
               Search Headers/Cookies
+              <span aria-hidden>→</span>
+            </Link>
+            <Link
+              href={`/waterfall?file=${fileIndex}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-blue-600/40 dark:border-blue-400/40 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 text-xs font-medium transition-colors"
+              title="Request waterfall for this file"
+            >
+              Waterfall
+              <span aria-hidden>→</span>
+            </Link>
+            <Link
+              href={`/slow?file=${fileIndex}`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-blue-600/40 dark:border-blue-400/40 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-500/10 text-xs font-medium transition-colors"
+              title={`Slow responses (>${formatTime(DEFAULT_SLOW_MS)})`}
+            >
+              Slow
+              {slowCount > 0 ? (
+                <span className="inline-flex items-center justify-center min-w-[1.1rem] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">
+                  {slowCount}
+                </span>
+              ) : null}
               <span aria-hidden>→</span>
             </Link>
           </div>
@@ -571,16 +624,35 @@ function FileDetailPageContent() {
                 {filtered.length.toLocaleString()} entries
               </span>
             </h3>
-            <input
-              type="text"
-              placeholder="Filter by URL, status, content type..."
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-800 dark:text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 w-72"
-            />
+            <div className="flex items-center gap-3 flex-wrap">
+              <label className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={slowOnly}
+                  onChange={(e) => {
+                    setSlowOnly(e.target.checked);
+                    setPage(1);
+                  }}
+                  className="accent-amber-600"
+                />
+                Slow only (&gt;{formatTime(DEFAULT_SLOW_MS)})
+                {slowCount > 0 && (
+                  <span className="text-amber-700 dark:text-amber-400 font-mono">
+                    {slowCount}
+                  </span>
+                )}
+              </label>
+              <input
+                type="text"
+                placeholder="Filter by URL, status, content type..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-800 dark:text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 w-72"
+              />
+            </div>
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">

@@ -54,6 +54,11 @@ export interface HomeInsights {
     encodingCount: number;
     cachePolicyCount: number;
   } | null;
+  /** Slow responses above threshold (default 3s). */
+  slow: {
+    slowCount: number;
+    minMs: number;
+  } | null;
 }
 
 /** Home / tools copy for the CORS insight chip. */
@@ -140,6 +145,7 @@ export function computeHomeInsights(
     encoding: { pathGroupCount: number };
     cachePolicy: { pathGroupCount: number };
   } | null = null,
+  slowReport: { slowCount: number; minMs: number } | null = null,
 ): HomeInsights {
   const files = analyses.map(fileInsight);
   const totalRequests = files.reduce((s, f) => s + f.totalRequests, 0);
@@ -197,6 +203,14 @@ export function computeHomeInsights(
         }
       : null;
 
+  const slow =
+    slowReport && analyses.length > 0
+      ? {
+          slowCount: slowReport.slowCount,
+          minMs: slowReport.minMs,
+        }
+      : null;
+
   return {
     files,
     totalRequests,
@@ -207,5 +221,6 @@ export function computeHomeInsights(
     mimeMismatch,
     cacheValidator,
     anomalies,
+    slow,
   };
 }

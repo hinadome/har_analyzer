@@ -11,6 +11,7 @@ import {
 import Link from "next/link";
 import StatusBadge from "@/components/StatusBadge";
 import { fileColor } from "@/components/shared/fileColors";
+import { formatTime } from "@/utils/harParser";
 import {
   contentEntryId,
   type ContentSearchHit,
@@ -191,6 +192,39 @@ export function SearchBar({
             </select>
           </div>
         )}
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="content-mintime"
+            className="uppercase tracking-wider text-slate-600 dark:text-slate-500"
+          >
+            Min time (ms):
+          </label>
+          <input
+            id="content-mintime"
+            type="number"
+            min={0}
+            step={100}
+            placeholder="0"
+            value={query.minTime > 0 ? String(query.minTime) : ""}
+            onChange={(e) => {
+              const raw = e.target.value.trim();
+              if (raw === "") {
+                setQuery({ minTime: 0 });
+                return;
+              }
+              const n = Number(raw);
+              if (Number.isFinite(n) && n >= 0) setQuery({ minTime: Math.round(n) });
+            }}
+            className="w-24 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-1 text-xs font-mono focus:outline-none focus:border-blue-500"
+          />
+          <button
+            type="button"
+            onClick={() => setQuery({ minTime: 3000 })}
+            className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline"
+          >
+            &gt;3s
+          </button>
+        </div>
         {loadingBodies && (
           <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
             <span className="w-3 h-3 rounded-full border-2 border-slate-400 border-t-transparent animate-spin" />
@@ -243,6 +277,16 @@ export function SummaryLine({
         </span>
       </>
     ) : null;
+  const minTimeLabel =
+    query.minTime > 0 ? (
+      <>
+        {" "}
+        · time &gt;{" "}
+        <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
+          {formatTime(query.minTime)}
+        </span>
+      </>
+    ) : null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-700 dark:text-slate-300">
@@ -252,6 +296,7 @@ export function SummaryLine({
         <span className="font-semibold">{totalMatches.toLocaleString()}</span>{" "}
         match{totalMatches === 1 ? "" : "es"} {scopeLabel}
         {urlLabel}
+        {minTimeLabel}
       </span>
       <span className="text-xs text-slate-600 dark:text-slate-500">
         {entriesSearched.toLocaleString()} bod
@@ -300,6 +345,7 @@ export function ResultsTable({
     query.file,
     query.caseSensitive,
     query.decode,
+    query.minTime,
   ]);
 
   useEffect(() => {
@@ -370,6 +416,9 @@ export function ResultsTable({
               </th>
               <th className="py-2.5 px-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                 Matches
+              </th>
+              <th className="py-2.5 px-3 text-right text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
+                Time
               </th>
               <th className="py-2.5 px-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider">
                 Timestamp (UTC)
@@ -523,6 +572,15 @@ function ResultRow({
         <td className="py-2 px-3 align-top text-right text-xs text-slate-700 dark:text-slate-300 tabular-nums">
           {hit.matchCount}
         </td>
+        <td
+          className={`py-2 px-3 align-top text-right text-xs font-mono whitespace-nowrap tabular-nums ${
+            entry.time > 3000
+              ? "text-amber-700 dark:text-amber-400"
+              : "text-slate-700 dark:text-slate-300"
+          }`}
+        >
+          {formatTime(entry.time)}
+        </td>
         <td className="py-2 px-3 align-top text-xs font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
           {entry.startedDateTime
             ? new Date(entry.startedDateTime).toLocaleString("en-US", {
@@ -533,7 +591,7 @@ function ResultRow({
       </tr>
       {expanded && (
         <tr className="border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40">
-          <td colSpan={7} className="px-3 py-3">
+          <td colSpan={8} className="px-3 py-3">
             <ExpandedPanel hit={hit} indexInFile={indexInFile} />
           </td>
         </tr>

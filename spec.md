@@ -44,6 +44,14 @@ After upload, the **home page** prioritizes a quick insight strip (totals, optio
 - **Banner (first visit)** — dismissible notice that HARs may contain credentials and that data stays in this browser's IndexedDB. Dismissal is persisted in `localStorage` (`har_privacy_banner_dismissed=1`).
 - **Redact credentials before saving (opt-in, off by default)** — when checked, `redactAnalysis()` masks sensitive request/response headers (`Authorization`, `Cookie`, `Set-Cookie`, …), cookie values, and common token query params before the store is written. `saveHarStoreAsync()` also strips response bodies from entries, deletes existing cold body keys, and does not persist new body blobs. Real values (including bodies) remain available for CORS / kv-search / content diff when redaction is off.
 
+### 1.3e Global domain filter
+
+- Sticky header **Domain** select (`components/shell/DomainFilterSelect.tsx`) when the loaded HARs contain **≥ 2** distinct request URL hosts (`hostOf` = `URL.host`, including port).
+- Persisted in `localStorage` (`har_domain_filter`); empty = All domains. Synced via `hooks/useDomainFilter.ts`.
+- Tool pages use `hooks/useScopedAnalyses.ts` → `filterAnalysesByHost` (`utils/hostname.ts`): each file slot is **kept** (stable `fileIndex`) even when a file has zero matches; aggregates are recomputed from remaining entries.
+- Home insights, Tools badges, performance, slow, waterfall, search, audits, details, compare, and entry-diff respect the filter. Upload / remove / clear and `/entry/[file]/[index]` deep links use the unfiltered store.
+- Orthogonal to CORS `?origin=` (request `Origin` header) and to page-local `?file=` scope (apply domain first, then file).
+
 ### 1.3d Client-side security hardening
 
 - **`?expand=` length cap** — `parseExpandParam()` (`utils/queryParams.ts`) returns `""` when the param exceeds 512 characters. Applied on `/cors`, `/kv-search`, `/mime-mismatch`, `/cache-validator`, `/anomalies/[category]`, and `/redirects`.
@@ -168,7 +176,7 @@ Displayed after at least one file is loaded (in addition to §1 upload chrome).
 
 ### 3.2 Insight strip
 
-Backed by `utils/homeInsights.ts` (`computeHomeInsights`) — uses per-file rollups plus optional reports from `corsAnalysis`, `mimeMismatch`, `cacheValidator`, and `anomalies` (cheap counts only; no full entry walks for perf stats).
+Backed by `utils/homeInsights.ts` (`computeHomeInsights`) — uses per-file rollups plus optional reports from `corsAnalysis`, `mimeMismatch`, `cacheValidator`, `anomalies`, and `slowRequests` (counts only; no full `computePerfStats` walks). When the global domain filter is active, inputs are **scoped** analyses.
 
 | Element | Behaviour |
 | ------- | --------- |
@@ -176,6 +184,7 @@ Backed by `utils/homeInsights.ts` (`computeHomeInsights`) — uses per-file roll
 | Pair deltas | When ≥ 2 files: headline Δ for requests, errors, and bytes between files 0 and 1, linking to `/performance/diff?base=0&cmp=1` |
 | Primary CTA | One file → **Open file performance** (`/file/0`); two or more → **Compare two runs** (`/performance/diff`) |
 | CORS chip | Shown when `crossOriginCount > 0` **and** the audit has errors or warnings (`shouldShowCorsInsight`). Copy is severity-aware: red **CORS audit — N errors**, amber **CORS — N warnings**. Clean CORS traffic is **not** shown on the strip — use Tools **CORS · clear** instead. Links to `/cors` |
+| Slow responses chip | Shown when any request has `time > 3000` ms (default). Links to `/slow`. Copy includes the threshold and count |
 | MIME mismatch card | When `mismatchCount > 0` — links to `/mime-mismatch` |
 | Cache validator card | When `pathConflictCount > 0` — links to `/cache-validator` |
 | Anomalies card | When `uniquePathCount > 0` — links to `/anomalies`; subtitle summarizes category counts |
@@ -189,8 +198,10 @@ Horizontal link group (always visible when data is loaded):
 | ---- | ----- |
 | Performance overview | `/performance` |
 | Pair diff | `/performance/diff` when ≥ 2 files |
+| Slow responses | `/slow` — badge = count of requests with `time > 3000` ms (configurable on the page), or **clear** |
+| Waterfall | `/waterfall` — single-file request timeline (no badge) |
 | Entry diff | `/entry-diff` |
-| Search content | `/content-search` — free-text search over response bodies |
+| Search content | `/content-search` — free-text search over response bodies; optional `?minTime=` |
 | Search headers/cookies | `/kv-search` |
 | CORS | `/cors` when cross-origin traffic exists; badge = error count, warning count, or **clear** label |
 | MIME mismatch | `/mime-mismatch` — badge = mismatch count or **clear** |
@@ -199,6 +210,8 @@ Horizontal link group (always visible when data is loaded):
 | Redirects | `/redirects` — badge = broken-chain count when any, else total chains, or **clear** |
 | Content diff (legacy) | `/content-diff` → redirects to `/entry-diff?section=content` |
 | Header diff (legacy) | `/header-diff` → redirects to `/entry-diff?section=headers` |
+
+When the global domain filter (§1.3e) is active, Tools badges and the insight strip are computed from **scoped** analyses (entries matching the selected host only).
 
 ### 3.4 Comparison table (collapsible)
 
@@ -239,7 +252,7 @@ On the home page the table is hidden behind **Full metrics table** (toggle); exp
 
 ## 4. Details Pages and Tool Routes
 
-Sections **4.1–4.5** describe `/details` query-param views. Sections **4.6–4.17** describe standalone tool routes (`/file`, `/compare`, `/cors`, `/redirects`, …). All tool pages use the shared **`PageShell`** (`AppHeader`, back link, optional crumb, `EmptyState`, `LoadingState`).
+Sections **4.1–4.5** describe `/details` query-param views. Sections **4.6–4.19** describe standalone tool routes (`/file`, `/compare`, `/cors`, `/redirects`, `/slow`, `/waterfall`, …). All tool pages use the shared **`PageShell`** (`AppHeader` with optional **Domain** filter, back link, optional crumb, `EmptyState`, `LoadingState`). Analysis tools that walk entries should consume **`useScopedAnalyses()`** so the global domain filter applies; `/entry/[file]/[index]` uses the unfiltered store.
 
 ### 4.1 `/details` common elements
 
@@ -728,6 +741,23 @@ Backed by the pure analyzer in `utils/redirectAnalysis.ts`:
 
 **Fixture:** `sample-hars/fixture-redirects.har` (see `sample-hars/README.md`) — multi-hop login (relative Location + cookie + cross-origin), POST→GET checkout, and a broken legacy redirect. Regenerate via `node scripts/generate-fixture-redirects.mjs`. Tests: `__tests__/redirectAnalysis.test.ts`, `__tests__/fixtureRedirects.test.ts`.
 
+### 4.18 Slow responses (`/slow`)
+
+Surfaces requests with `entry.time > minMs` (default **3000**). Pure analyzer: `utils/slowRequests.ts`.
+
+- `classifyBottleneck(entry)` — phase with ≥50% of the DNS→Receive sum wins (`ttfb` / `receive` / `connect` / `dns` / `ssl` / `send`); else `mixed` / `unknown`.
+- `analyzeSlowStore(analyses, minMs)` — per-file + store totals and bottleneck histogram.
+- URL state: `?file=all|<index>&minTime=<ms>&bn=<kind|&expand=`.
+- Home insight chip when `slowCount > 0`; Tools badge; preview table on `/performance`; file page **Slow only** filter; deep links to `/content-search?minTime=` and `/waterfall`.
+
+### 4.19 Request waterfall (`/waterfall`)
+
+Single-file wall-clock timeline (`utils/waterfall.ts` → `buildWaterfall`).
+
+- Rows ordered by `startedDateTime`; bar offset = start − earliest start; segments use `TIMING_PHASES`.
+- Filters: file, `minTime`, URL contains, row limit (default 200).
+- Multi-file **merged** waterfall remains out of scope (§7).
+
 ---
 
 ## 5. Data Flow
@@ -821,6 +851,6 @@ All routes share **`PageShell`** (`AppHeader`, back link, crumb) and common empt
 ## 7. Out of Scope
 
 - Server-side storage or sharing of HAR data
-- Waterfall / timeline visualizations
+- Multi-file merged waterfall (single-file waterfall is in scope — see §4.19)
 - HAR file export or diff output
 - Authentication

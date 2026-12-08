@@ -4,7 +4,7 @@ import { useState, useMemo, Suspense, Fragment } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { EntryRecord, HarAnalysis, DetailType } from "@/types/har";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import {
   formatBytes,
   formatTime,
@@ -70,11 +70,11 @@ function DetailsPageContent() {
   const type = (searchParams.get("type") ?? "url") as DetailType;
   const value = searchParams.get("value") ?? "";
 
-  const { store, isLoading } = useHarStore();
-  const analyses = store?.analyses ?? [];
+  const { analyses, unfilteredAnalyses, isLoading, domain, domainFilterActive } =
+    useScopedAnalyses();
   const allEntries = useMemo(
-    () => store?.analyses.flatMap((a) => a.entries) ?? [],
-    [store],
+    () => analyses.flatMap((a) => a.entries),
+    [analyses],
   );
 
   const [sortField, setSortField] = useState<SortField>("url");
@@ -197,10 +197,24 @@ function DetailsPageContent() {
     return <LoadingState fullScreen message="Loading…" />;
   }
 
-  if (!allEntries.length) {
+  if (!unfilteredAnalyses.length) {
     return (
       <PageShell back={{ href: "/", label: "Home" }} crumb="Details">
         <EmptyState title="No HAR data loaded." />
+      </PageShell>
+    );
+  }
+
+  if (!allEntries.length) {
+    return (
+      <PageShell back={{ href: "/", label: "Home" }} crumb="Details">
+        <EmptyState
+          title={
+            domainFilterActive
+              ? `No requests for ${domain} in the current view.`
+              : "No matching entries."
+          }
+        />
       </PageShell>
     );
   }

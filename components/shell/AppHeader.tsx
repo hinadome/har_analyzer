@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { DomainFilterSelect } from "@/components/shell/DomainFilterSelect";
 
 export interface AppHeaderBack {
   href: string;
@@ -85,7 +86,8 @@ export function AppHeader({ crumb, back, actions }: AppHeaderProps) {
           </span>
         )}
 
-        <div className="ml-auto flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-3 sm:gap-4 min-w-0">
+          <DomainFilterSelect />
           {actions}
           <ThemeToggle />
         </div>

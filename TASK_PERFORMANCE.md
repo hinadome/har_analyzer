@@ -59,6 +59,11 @@ Boxes are checked as work lands.
   - [x] **§ Combined slowest / largest top-10** — across all files, each row
         tagged with file name.
 
+- [x] **Follow-up — Slow responses preview** — `/performance` embeds a
+      Slow (&gt;3s) preview (`SlowPreviewTable`) with bottleneck chips and
+      links to `/slow` + `/waterfall`. Full cohort lives on `/slow`
+      (`utils/slowRequests.ts`). Domain filter via `useScopedAnalyses`.
+
 - [x] **Phase 4 — Integration**
   - [x] Refactor `app/file/[index]/page.tsx` to consume `utils/perfStats.ts`
         (now uses `computePerfStats` / `computeTimingAvgs`; error rate now also

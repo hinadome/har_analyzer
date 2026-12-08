@@ -1,13 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { useUrlPathSelection } from "@/hooks/useUrlPathSelection";
 import { entryId, filterEntriesBySelection } from "@/utils/contentDiff";
 import type { EntryRecord } from "@/types/har";
 
 export function useEntryDiffSelection(urlParam: string) {
-  const { analyses, isLoading } = useHarStore();
+  const { analyses, isLoading } = useScopedAnalyses();
 
   const [baselineId, setBaselineId] = useState<string | null>(null);
   const [compareId, setCompareId] = useState<string | null>(null);

@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/shell/PageShell";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadingState } from "@/components/shell/LoadingState";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { formatBytes, formatTime } from "@/utils/harParser";
 import StatusBadge from "@/components/StatusBadge";
 import { ContentTypeCell } from "@/components/shared/ContentTypeDisplay";
@@ -30,11 +30,10 @@ function ComparePageContent() {
   const searchParams = useSearchParams();
   const url = searchParams.get("url") ?? "";
 
-  const { store, isLoading } = useHarStore();
-  const analyses = store?.analyses ?? [];
+  const { analyses, isLoading } = useScopedAnalyses();
   const allEntries = useMemo(
-    () => store?.analyses.flatMap((a) => a.entries) ?? [],
-    [store],
+    () => analyses.flatMap((a) => a.entries),
+    [analyses],
   );
 
   const [sortField, setSortField] = useState<SortField>("harFileName");

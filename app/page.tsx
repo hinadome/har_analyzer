@@ -16,12 +16,14 @@ import {
   deleteBodiesAsync,
   collectBodyIds,
 } from "@/utils/storage";
-import { useHarStore, updateHarStoreCache } from "@/hooks/useHarStore";
+import { updateHarStoreCache } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { analyzeStore as analyzeCorsStore } from "@/utils/corsAnalysis";
 import { analyzeStore as analyzeMimeMismatchStore } from "@/utils/mimeMismatch";
 import { analyzeStore as analyzeCacheValidatorStore } from "@/utils/cacheValidator";
 import { analyzeStore as analyzeAnomaliesStore } from "@/utils/anomalies";
 import { analyzeStoreRedirects } from "@/utils/redirectAnalysis";
+import { analyzeSlowStore, DEFAULT_SLOW_MS } from "@/utils/slowRequests";
 import { computeHomeInsights } from "@/utils/homeInsights";
 import {
   isRedactSecretsEnabled,
@@ -34,7 +36,13 @@ const toolLinkClass =
   "inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-500/50 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-50 dark:hover:bg-slate-800/60 text-sm font-medium transition-colors";
 
 export default function HomePage() {
-  const { analyses, isLoading: isStoreLoading } = useHarStore();
+  const {
+    analyses,
+    unfilteredAnalyses,
+    isLoading: isStoreLoading,
+    domain,
+    domainFilterActive,
+  } = useScopedAnalyses();
   const [isProcessing, setIsProcessing] = useState(false);
   const [parseProgress, setParseProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +75,11 @@ export default function HomePage() {
     [analyses],
   );
 
+  const slowReport = useMemo(
+    () => (analyses.length > 0 ? analyzeSlowStore(analyses, DEFAULT_SLOW_MS) : null),
+    [analyses],
+  );
+
   const insights = useMemo(
     () =>
       analyses.length > 0
@@ -76,16 +89,19 @@ export default function HomePage() {
             mimeReport,
             cacheReport,
             anomaliesReport,
+            slowReport
+              ? { slowCount: slowReport.slowCount, minMs: slowReport.minMs }
+              : null,
           )
         : null,
-    [analyses, corsReport, mimeReport, cacheReport, anomaliesReport],
+    [analyses, corsReport, mimeReport, cacheReport, anomaliesReport, slowReport],
   );
 
   const handleFilesSelected = async (files: File[]) => {
     setIsProcessing(true);
     setError(null);
     try {
-      const startIndex = analyses.length;
+      const startIndex = unfilteredAnalyses.length;
       const newAnalyses: HarAnalysis[] = [];
 
       for (let i = 0; i < files.length; i++) {
@@ -106,7 +122,7 @@ export default function HomePage() {
       }
 
       setParseProgress("Saving…");
-      const merged = [...analyses, ...newAnalyses];
+      const merged = [...unfilteredAnalyses, ...newAnalyses];
       const store = buildHarStore(merged);
       await saveHarStoreAsync(store);
       updateHarStoreCache(store);
@@ -125,11 +141,11 @@ export default function HomePage() {
   };
 
   const removeFile = async (index: number) => {
-    const removed = analyses[index];
+    const removed = unfilteredAnalyses[index];
     if (removed) {
       await deleteBodiesAsync(collectBodyIds([removed]));
     }
-    const updated = analyses
+    const updated = unfilteredAnalyses
       .filter((_, i) => i !== index)
       .map((a, i) => ({
         ...a,
@@ -144,7 +160,7 @@ export default function HomePage() {
   return (
     <PageShell
       actions={
-        analyses.length > 0 ? (
+        unfilteredAnalyses.length > 0 ? (
           <button
             onClick={handleClear}
             className="text-sm text-slate-600 dark:text-slate-400 hover:text-red-700 dark:hover:text-red-400 transition-colors flex items-center gap-1.5"
@@ -208,7 +224,7 @@ export default function HomePage() {
         />
       )}
 
-      {analyses.length > 0 && insights && (
+      {unfilteredAnalyses.length > 0 && insights && (
         <>
           <section>
             <div className="flex items-center justify-between mb-4">
@@ -216,11 +232,21 @@ export default function HomePage() {
                 Loaded Files
               </h2>
               <span className="text-sm text-slate-600 dark:text-slate-500">
-                {analyses.length} file{analyses.length !== 1 ? "s" : ""}
+                {unfilteredAnalyses.length} file
+                {unfilteredAnalyses.length !== 1 ? "s" : ""}
+                {domainFilterActive ? (
+                  <>
+                    {" "}
+                    · focused on{" "}
+                    <span className="font-mono text-slate-700 dark:text-slate-300">
+                      {domain}
+                    </span>
+                  </>
+                ) : null}
               </span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {analyses.map((a, i) => (
+              {unfilteredAnalyses.map((a, i) => (
                 <div
                   key={i}
                   className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm hover:border-blue-600 transition-colors"
@@ -235,8 +261,19 @@ export default function HomePage() {
                     >
                       {a.fileName}
                     </span>
-                    <span className="text-slate-600 dark:text-slate-500 text-xs shrink-0">
-                      {a.totalRequests.toLocaleString()} reqs
+                    <span
+                      className="text-slate-600 dark:text-slate-500 text-xs shrink-0"
+                      title={
+                        domainFilterActive
+                          ? `${analyses[i]?.totalRequests ?? 0} of ${a.totalRequests} match domain filter`
+                          : undefined
+                      }
+                    >
+                      {(domainFilterActive
+                        ? (analyses[i]?.totalRequests ?? 0)
+                        : a.totalRequests
+                      ).toLocaleString()}{" "}
+                      reqs
                     </span>
                   </Link>
                   <button
@@ -277,11 +314,26 @@ export default function HomePage() {
               <Link href="/performance" className={toolLinkClass}>
                 Performance overview
               </Link>
-              {analyses.length >= 2 && (
+              {unfilteredAnalyses.length >= 2 && (
                 <Link href="/performance/diff" className={toolLinkClass}>
                   Pair diff
                 </Link>
               )}
+              <Link href="/slow" className={toolLinkClass}>
+                Slow responses
+                {insights.slow && insights.slow.slowCount > 0 ? (
+                  <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none">
+                    {insights.slow.slowCount}
+                  </span>
+                ) : insights.slow ? (
+                  <span className="text-[10px] uppercase tracking-wide text-emerald-700 dark:text-emerald-400 font-semibold">
+                    clear
+                  </span>
+                ) : null}
+              </Link>
+              <Link href="/waterfall" className={toolLinkClass}>
+                Waterfall
+              </Link>
               <Link href="/entry-diff" className={toolLinkClass}>
                 Entry diff
               </Link>
@@ -397,7 +449,7 @@ export default function HomePage() {
         </>
       )}
 
-      {!analyses.length && !isLoading && (
+      {!unfilteredAnalyses.length && !isLoading && (
         <div className="text-center py-16 text-slate-600 dark:text-slate-600">
           <p className="text-lg">
             Upload one or more HAR files to start analyzing

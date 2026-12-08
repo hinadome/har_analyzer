@@ -5,7 +5,7 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { PageShell } from "@/components/shell/PageShell";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadingState } from "@/components/shell/LoadingState";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { analyzeStoreRedirects } from "@/utils/redirectAnalysis";
 import { parseExpandParam } from "@/utils/queryParams";
 import type { FileScope, RedirectsQuery } from "@/components/redirects/types";
@@ -59,7 +59,7 @@ export default function RedirectsPage() {
 }
 
 function RedirectsPageContent() {
-  const { analyses, isLoading } = useHarStore();
+  const { analyses, isLoading } = useScopedAnalyses();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();

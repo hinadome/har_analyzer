@@ -5,7 +5,7 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { PageShell } from "@/components/shell/PageShell";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadingState } from "@/components/shell/LoadingState";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { loadEntryBodyAsync } from "@/utils/storage";
 import { decodeBase64ToText } from "@/utils/base64";
 import {
@@ -35,6 +35,12 @@ function parseQuery(sp: URLSearchParams, fileCount: number): PageQuery {
     const n = Number(fileParam);
     if (Number.isInteger(n) && n >= 0 && n < fileCount) file = n;
   }
+  const minRaw = sp.get("minTime");
+  let minTime = 0;
+  if (minRaw !== null && minRaw !== "") {
+    const n = Number(minRaw);
+    if (Number.isFinite(n) && n >= 0) minTime = Math.round(n);
+  }
   return {
     text: sp.get("text") ?? "",
     url: sp.get("url") ?? "",
@@ -42,6 +48,7 @@ function parseQuery(sp: URLSearchParams, fileCount: number): PageQuery {
     caseSensitive: sp.get("cs") === "1",
     decode: sp.get("decode") === "1",
     file,
+    minTime,
     expand: parseExpandParam(sp.get("expand")),
   };
 }
@@ -72,6 +79,10 @@ function buildQueryString(patch: Partial<PageQuery>, base: URLSearchParams) {
     if (patch.file === "all") next.delete("file");
     else next.set("file", String(patch.file));
   }
+  if (patch.minTime !== undefined) {
+    if (patch.minTime <= 0) next.delete("minTime");
+    else next.set("minTime", String(patch.minTime));
+  }
   if (patch.expand !== undefined) {
     if (patch.expand === "") next.delete("expand");
     else next.set("expand", patch.expand);
@@ -88,7 +99,7 @@ export default function ContentSearchPage() {
 }
 
 function ContentSearchPageContent() {
-  const { analyses, isLoading } = useHarStore();
+  const { analyses, isLoading } = useScopedAnalyses();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -137,12 +148,15 @@ function ContentSearchPageContent() {
     return analyses[q.file]?.entries ?? [];
   }, [analyses, q.file]);
 
-  // Entries that pass the URL pre-filter and have a captured body — the only
-  // ones whose bodies we need to load from IndexedDB.
+  // Entries that pass URL / minTime pre-filters and have a captured body —
+  // the only ones whose bodies we need to load from IndexedDB.
   const urlNeedle = q.url.toLowerCase();
   const candidates = useMemo<EntryRecord[]>(() => {
     return entries.filter((e) => {
       if (urlNeedle !== "" && !e.url.toLowerCase().includes(urlNeedle)) {
+        return false;
+      }
+      if (q.minTime > 0 && !(Number.isFinite(e.time) && e.time > q.minTime)) {
         return false;
       }
       return (
@@ -150,7 +164,7 @@ function ContentSearchPageContent() {
         (e.bodyId !== undefined || e.responseContent !== undefined)
       );
     });
-  }, [entries, urlNeedle]);
+  }, [entries, urlNeedle, q.minTime]);
 
   // On-demand body cache keyed by bodyId (persists across searches).
   const bodyCache = useRef<Map<string, string | undefined>>(new Map());

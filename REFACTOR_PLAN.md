@@ -298,7 +298,7 @@ Each PR: behavior-preserving unless the description lists intentional UX changes
 
 ## Explicit non-goals (near term)
 
-- New analysis features (waterfall canvas, HAR merge, HAR editing).
+- New analysis features beyond the shipped single-file waterfall / slow cohort (e.g. multi-file merged waterfall canvas, HAR merge, HAR editing).
 - Backend / multi-user sync.
 - Full visual redesign or design-system adoption.
 - Rewriting working `utils/*` algorithms without a consumer need.

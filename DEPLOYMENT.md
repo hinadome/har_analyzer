@@ -2,7 +2,7 @@
 
 HAR Analyzer is a **client-only** Next.js app: HAR parsing, IndexedDB persistence (v2 hot metadata + cold body blobs), privacy redaction, and all analysis run in the browser. The server only serves static assets and the App Router shell — no upload API, accounts, or server-side storage.
 
-After the **0.2.0** refactor, production deploys are unchanged at a high level (`output: 'standalone'`, copy `public/` + `.next/static/`), but builds are slightly larger (more routes/panels) and the optional HAR parse **Web Worker** ships as part of `.next/static/` (included in the existing static copy step).
+Production deploys remain **`output: 'standalone'`** with the usual `public/` + `.next/static/` copy (Dockerfile and `deploy-vm.sh`). New client routes (`/slow`, `/waterfall`) and the global domain filter need **no new server env vars** — they ship in the Next.js build. Builds are slightly larger (more panels); the optional HAR parse **Web Worker** still lives under `.next/static/` and is included by the existing static copy step.
 
 ## Pre-deploy checklist (recommended)
 
@@ -10,28 +10,32 @@ Run locally or in CI before shipping:
 
 ```bash
 npm ci
-npm test          # Vitest suite (378 tests)
-npm run build     # must succeed with output: 'standalone'
+npm test          # Vitest suite (436+ tests)
+npm run build     # must succeed with output: 'standalone'; confirm /slow and /waterfall in the route table
 ```
 
 Manual smoke after deploy (see [Post-deploy verification](#post-deploy-verification) below):
 
 1. Open `/` — privacy banner (first visit), upload zone, optional redaction toggle
-2. Upload a sample HAR — insight strip, Tools row, primary CTA
-3. If the capture has cross-origin traffic — `/cors` shows KPIs + **CORS requests** inventory even when findings are zero. Confirm `Sec-Fetch-Mode: no-cors` rows are not flagged as ACAO errors; Cookie-less Bearer APIs should not show credentials-flag findings.
-4. Open `/entry-diff` — search a pathname (e.g. `/hello`); confirm **Selected path** and multi-host entries. Confirm **Search by path** matches the pathname only — a needle that appears solely in a host or query string must **not** surface the path; tick **Match full URL** to search the whole URL (host + path + query). Pick baseline + compare; switch **Headers | Content** tabs (status chips on each tab)
-5. **Headers** tab — four section cards in a 2×2 grid; **Content** tab — body diff or **no body** / **binary** badges; when both bodies are base64-encoded text, a **Decode base64** toggle diffs the decoded UTF-8, and toggling **Show full content** / **Show less** on a decoded (often single-line) body stays responsive — no tab freeze (intra-line word diff is capped past `INTRA_LINE_DIFF_MAX`); no duplicate-key console errors
-6. Legacy `/content-diff` and `/header-diff` redirect with `?section=` preserved
-7. Open `/mime-mismatch` — mismatch rows; Tools badge count; optional **Show unverified extensions**
-8. Open `/cache-validator` — path groups with ETag or Last-Modified drift; **W** / **S** ETag chips; expand entries; Tools badge count; optional **Show paths with no cache validators**
-9. Entry detail — when HAR `content.mimeType` is `x-unknown` but `Content-Type` header is real, summary shows split (effective type + amber HAR vs header note); Content Types counts use effective type. For a non-binary body that is base64-encoded text, a **Decode base64** toggle swaps the body view (and copy) to the decoded UTF-8. Expand **cURL Command** (between Request and Response cards) and confirm a valid `curl` command is generated; for a POST/PUT/PATCH/DELETE confirm the amber body note appears; **Copy** copies the command to the clipboard
-10. Open `/anomalies` — hub with four category cards; Tools **Anomalies** badge; drill into `/anomalies/status`, `/size`, `/encoding`, or `/cache-policy`; expand path groups
-11. Upload `sample-hars/fixture-redirects.har` (or any capture with 3xx) — Tools **Redirects** badge; open `/redirects`, expand the login chain (hop-to-hop cookie/header Δ), confirm broken `/legacy` chain; open `/entry/0/0` and confirm the **Redirect chain** card + **View in Redirects →**
-12. Optional: enable worker parse and upload a ≥ 5 MB HAR (see [Build-time options](#build-time-options))
-13. Open `/content-search` — enter a string in **Body contains**; confirm the "Loading bodies…" indicator while bodies fetch, highlighted match snippets on expand, and the "N bodies searched / M without a captured body" summary. Enable **Decode base64** and confirm matches inside base64-encoded bodies appear (snippets show decoded text) and the summary reports "N base64-decoded". With redaction enabled on upload, confirm there is nothing to search (bodies omitted)
-14. **Security hardening** — with redaction enabled, re-upload or remove a file and confirm response bodies are not available on entry detail; `/kv-search` and `/content-search` regex mode show a timeout warning on pathological patterns; `/compare` does not link `javascript:` URLs
-15. Open `/details?type=url` (**All URLs**, via the Full metrics table "Unique URLs" row) — confirm URLs are grouped under **hostname section headers** (`host · N URLs · M hits`); expand/`/compare` links and per-file hit columns still work
-16. With ≥ 2 files, open `/performance/diff` — in **Only in Base** / **Only in Compare**, confirm URLs are grouped under **hostname headers** and each list has its own **Filter URLs…** box (case-insensitive; header shows `shown / total`; "No URLs match …" when nothing matches); column sort still applies within each host group
+2. Upload a sample HAR — insight strip, Tools row (includes **Slow responses** + **Waterfall**), primary CTA
+3. Upload `sample-hars/fixture-redirects.har` — header **Domain** select appears (≥2 hosts); pick `auth.example`, confirm tools/insights narrow; **All domains** restores full view
+4. Open `/slow` — threshold default 3000 ms; bottleneck chips; optional deep link to `/content-search?minTime=3000` or `/waterfall`
+5. Open `/waterfall` — single-file timeline; try **Slow only (>3s)**; phase-colored bars
+6. Open `/performance` — confirm **Slow responses (>3s)** preview section
+7. If the capture has cross-origin traffic — `/cors` shows KPIs + **CORS requests** inventory even when findings are zero. Confirm `Sec-Fetch-Mode: no-cors` rows are not flagged as ACAO errors; Cookie-less Bearer APIs should not show credentials-flag findings.
+8. Open `/entry-diff` — search a pathname (e.g. `/hello`); confirm **Selected path** and multi-host entries. Confirm **Search by path** matches the pathname only — a needle that appears solely in a host or query string must **not** surface the path; tick **Match full URL** to search the whole URL (host + path + query). Pick baseline + compare; switch **Headers | Content** tabs (status chips on each tab)
+9. **Headers** tab — four section cards in a 2×2 grid; **Content** tab — body diff or **no body** / **binary** badges; when both bodies are base64-encoded text, a **Decode base64** toggle diffs the decoded UTF-8, and toggling **Show full content** / **Show less** on a decoded (often single-line) body stays responsive — no tab freeze (intra-line word diff is capped past `INTRA_LINE_DIFF_MAX`); no duplicate-key console errors
+10. Legacy `/content-diff` and `/header-diff` redirect with `?section=` preserved
+11. Open `/mime-mismatch` — mismatch rows; Tools badge count; optional **Show unverified extensions**
+12. Open `/cache-validator` — path groups with ETag or Last-Modified drift; **W** / **S** ETag chips; expand entries; Tools badge count; optional **Show paths with no cache validators**
+13. Entry detail — when HAR `content.mimeType` is `x-unknown` but `Content-Type` header is real, summary shows split (effective type + amber HAR vs header note); Content Types counts use effective type. For a non-binary body that is base64-encoded text, a **Decode base64** toggle swaps the body view (and copy) to the decoded UTF-8. Expand **cURL Command** (between the Request and Response cards) and confirm a valid `curl` command is generated; for a POST/PUT/PATCH/DELETE confirm the amber body note appears; **Copy** copies the command to the clipboard. Entry detail remains reachable under an active domain filter (unfiltered store).
+14. Open `/anomalies` — hub with four category cards; Tools **Anomalies** badge; drill into `/anomalies/status`, `/size`, `/encoding`, or `/cache-policy`; expand path groups
+15. On `fixture-redirects.har` — Tools **Redirects** badge; open `/redirects`, expand the login chain (hop-to-hop cookie/header Δ), confirm broken `/legacy` chain; open `/entry/0/0` and confirm the **Redirect chain** card + **View in Redirects →**
+16. Optional: enable worker parse and upload a ≥ 5 MB HAR (see [Build-time options](#build-time-options))
+17. Open `/content-search` — enter a string in **Body contains**; confirm the "Loading bodies…" indicator while bodies fetch, highlighted match snippets on expand, **Time** column, and the "N bodies searched / M without a captured body" summary. Try **Min time** / **>3s**. Enable **Decode base64** and confirm matches inside base64-encoded bodies appear (snippets show decoded text) and the summary reports "N base64-decoded". With redaction enabled on upload, confirm there is nothing to search (bodies omitted)
+18. **Security hardening** — with redaction enabled, re-upload or remove a file and confirm response bodies are not available on entry detail; `/kv-search` and `/content-search` regex mode show a timeout warning on pathological patterns; `/compare` does not link `javascript:` URLs
+19. Open `/details?type=url` (**All URLs**, via the Full metrics table "Unique URLs" row) — confirm URLs are grouped under **hostname section headers** (`host · N URLs · M hits`); expand/`/compare` links and per-file hit columns still work
+20. With ≥ 2 files, open `/performance/diff` — in **Only in Base** / **Only in Compare**, confirm URLs are grouped under **hostname headers** and each list has its own **Filter URLs…** box (case-insensitive; header shows `shown / total`; "No URLs match …" when nothing matches); column sort still applies within each host group
 
 ---
 
@@ -200,7 +204,7 @@ Set custom values in `docker-compose.yml` (Docker) or via PM2 ecosystem file (VM
 | -------- | ------- | ----------- |
 | `NEXT_PUBLIC_HAR_PARSE_WORKER` | unset (`0`) | When set to `1` at **build** time, enables the Web Worker parse path for HAR files ≥ 5 MB. Users can also opt in per browser with `localStorage.setItem('har_parse_worker', '1')`. Main-thread parsing remains the fallback if the worker fails to load. |
 
-No server env vars are required for IndexedDB v2, privacy banner, or credential redaction — those are entirely client-side.
+No server env vars are required for IndexedDB v2, privacy banner, credential redaction, or the global domain filter — those are entirely client-side (`localStorage` / IndexedDB).
 
 ### Anomaly detection thresholds (client-side)
 
@@ -224,7 +228,10 @@ After Docker or VM deploy, confirm the **0.2.0** UI and assets load correctly:
 | ----- | -------------- |
 | Home `/` | Upload zone; dismissible **HARs can contain credentials** banner on first visit; **Redact credentials before saving** checkbox (off by default; omits response bodies from IndexedDB when enabled) |
 | Upload | Progress line shows file name while parsing; data persists across refresh (IndexedDB v2) |
-| Insight strip | Request/error/size totals; CORS chip only when audit has errors/warnings (clean CORS via Tools **clear**); **Tools** row (CORS, MIME mismatch, Cache validator, Anomalies, Redirects badges); comparison table behind **Full metrics table** |
+| Insight strip | Request/error/size totals; CORS chip only when audit has errors/warnings (clean CORS via Tools **clear**); **Slow responses** chip when any request &gt;3s; **Tools** row (Slow responses, Waterfall, CORS, MIME mismatch, Cache validator, Anomalies, Redirects badges); comparison table behind **Full metrics table** |
+| Domain filter | With multi-host HARs (e.g. `fixture-redirects.har`), header **Domain** select appears; selecting a host scopes tools/insights; files without that host show empty/zero, indices stay stable; **All domains** clears. Preference survives refresh (`har_domain_filter`) |
+| Slow `/slow` | Threshold default 3000 ms; bottleneck chips; file + bottleneck filters; deep links to entry / content-search / waterfall |
+| Waterfall `/waterfall` | Single-file timeline; min-time / URL / limit filters; phase-colored bars |
 | CORS `/cors` | Page title **CORS** (not "CORS Audit"); when cross-origin traffic exists but audit is clean, **CORS requests** table lists entries (not an empty dead-end). Uses `Sec-Fetch-Mode` to avoid false ACAO errors on `no-cors` / navigations; credentialed = Cookie only |
 | Entry diff `/entry-diff` | Search a pathname; **Selected path** banner; unified entry table. **Search by path** matches pathname only (host/query text does not surface unrelated paths); **Match full URL** searches the whole URL. **Headers | Content** tabs with status chips. Headers: 2×2 section cards. Content: body diff or **no body** / **binary** badges. Bodies load only on Content tab. When both bodies are base64-encoded text, a **Decode base64** toggle diffs the decoded UTF-8; **Show full content** on a decoded single-line body stays responsive (intra-line word diff capped past `INTRA_LINE_DIFF_MAX`). No duplicate-key console errors |
 | Legacy redirects | `/content-diff` → `?section=content`; `/header-diff` → `?section=headers` |
@@ -235,7 +242,7 @@ After Docker or VM deploy, confirm the **0.2.0** UI and assets load correctly:
 | All URLs `/details?type=url` | URL groups rendered under **hostname section headers** (`host · N URLs · M hits`, hosts a–z); per-file hit columns, Avg Size/Time, expand-to-entries, and `/compare` links intact |
 | Content-Type resolution | Entry detail split when HAR MIME is junk (`x-unknown`) but header is real; **from header** / **≠ HAR** chips in list tables; Content Types counts use effective type |
 | Entry detail cURL card | Expand **cURL Command** on any `/entry/[file]/[index]` — a valid `curl` command is shown; GET has no `-X`; non-GET has `-X METHOD`; `Host` / `Content-Length` / `Transfer-Encoding` / `Connection` are absent; `--compressed` present when `Accept-Encoding` was in the request; amber body note shown for POST/PUT/PATCH/DELETE; Copy copies the command |
-| Search content `/content-search` | Opened from Tools as **Search content**. **Body contains** needle (contains / exact / regex) + optional **URL contains** pre-filter + file scope; bodies load on demand (**Loading bodies…** indicator) and are cached by `bodyId`; expand rows for highlighted match snippets; summary reports bodies searched vs. without a captured body; **Decode base64** toggle searches the decoded UTF-8 of base64-encoded bodies (summary reports "N base64-decoded"); nothing to search when redaction omitted bodies on upload |
+| Search content `/content-search` | Opened from Tools as **Search content**. **Body contains** needle (contains / exact / regex) + optional **URL contains** pre-filter + optional **Min time (ms)** / **&gt;3s** + file scope; **Time** column on results; bodies load on demand (**Loading bodies…** indicator) and are cached by `bodyId`; expand rows for highlighted match snippets; summary reports bodies searched vs. without a captured body; **Decode base64** toggle searches the decoded UTF-8 of base64-encoded bodies (summary reports "N base64-decoded"); nothing to search when redaction omitted bodies on upload |
 | Security hardening | `?expand=` capped at 512 chars; kv-search and content-search regex timeout on pathological patterns; `/compare` external URL link only for `http:` / `https:` |
 | Pair diff `/performance/diff` | KPI Δs, timing-phase Δs, overlaid histogram, per-content-type Δs, movers, regressions/improvements. **Only in Base** / **Only in Compare** unique-URL lists grouped under **hostname headers**, each with its own **Filter URLs…** box (case-insensitive; `shown / total`; "No URLs match …" empty state); column sort applies within each host group |
 | Static assets | No 404s for `/_next/static/chunks/*` in browser devtools (if chunks 404, the standalone static copy step was skipped or the dest path was wrong — must be `.next/standalone/.next/static/`) |

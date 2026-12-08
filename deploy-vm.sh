@@ -26,6 +26,33 @@ info()  { echo -e "${GREEN}[INFO]${NC}  $*"; }
 warn()  { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 error() { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 
+# Post-deploy feature hints (client-only routes — no extra server config).
+print_feature_hints() {
+  echo "  Domain:       header Domain select (≥2 hosts) — scopes tools; files without host stay empty; LS key har_domain_filter."
+  echo "  Slow:         /slow — requests >3s (configurable); bottleneck chips; preview on /performance; file Slow only filter."
+  echo "  Waterfall:    /waterfall — single-file wall-clock timeline (DNS→Receive segments); minTime / URL / limit filters."
+  echo "  CORS:         /cors — Sec-Fetch-Mode gates ACAO; Cookie-only credentials; inventory when clean."
+  echo "                Home insight strip shows CORS only on errors/warnings; Tools shows clear."
+  echo "  Entry diff:   /entry-diff — Headers | Content tabs; path search = pathname only (Match full URL for whole URL); body badges."
+  echo "  Legacy:       /content-diff → ?section=content; /header-diff → ?section=headers"
+  echo "  MIME:         /mime-mismatch — extension vs effective Content-Type; unverified toggle."
+  echo "  Cache:        /cache-validator — ETag / Last-Modified drift; W vs S chips; expand entries."
+  echo "  Anomalies:    /anomalies — status, size (2x/10KB), encoding, cache-policy; hub + categories."
+  echo "  Redirects:    /redirects — 3xx chain timeline + hop-to-hop header/cookie Δ; entry Redirect chain card."
+  echo "  Fixture:      sample-hars/fixture-audits.har (audits); fixture-redirects.har (redirects + Domain filter smoke)."
+  echo "  Content-Type: entry detail split when HAR mime is x-unknown but header is real."
+  echo "  cURL:         entry detail has a collapsible cURL Command card — generates curl from request headers/URL, Copy button."
+  echo "  Base64:       non-binary base64 bodies get a Decode base64 toggle on entry detail, entry-diff Content, and /content-search."
+  echo "                (entry-diff intra-line word diff is capped past INTRA_LINE_DIFF_MAX so Show full on long decoded lines won't freeze)."
+  echo "  URL grouping: All URLs (/details?type=url) + diff Only-in-Base/Compare grouped by hostname; diff lists have per-list Filter URLs."
+  echo "  Search content: /content-search — body search; lazy load; snippets; optional ?minTime= / >3s; Time column."
+  echo "  Security:     redact toggle omits response bodies; /compare links http(s) only;"
+  echo "                kv-search / content-search regex has CPU budget; ?expand= capped at 512 chars."
+  echo "  Build:        Tailwind 4.3.3+ avoids DEP0205 on Node 26; VM uses Node ${NODE_VERSION}."
+  echo "  Optional worker: export NEXT_PUBLIC_HAR_PARSE_WORKER=1 before rebuild."
+  echo "  See DEPLOYMENT.md for full post-deploy verification checklist."
+}
+
 # ── Update mode ──────────────────────────────────────────────────────────────
 if [[ "${1:-}" == "--update" ]]; then
   info "Updating HAR Analyzer..."
@@ -64,25 +91,7 @@ if [[ "${1:-}" == "--update" ]]; then
   pm2 save
   info "Update complete. App running at http://localhost:${PORT}"
   echo ""
-  echo "  CORS:         /cors — Sec-Fetch-Mode gates ACAO; Cookie-only credentials; inventory when clean."
-  echo "                Home insight strip shows CORS only on errors/warnings; Tools shows clear."
-  echo "  Entry diff:   /entry-diff — Headers | Content tabs; path search = pathname only (Match full URL for whole URL); body badges."
-  echo "  Legacy:       /content-diff → ?section=content; /header-diff → ?section=headers"
-  echo "  MIME:         /mime-mismatch — extension vs effective Content-Type; unverified toggle."
-  echo "  Cache:        /cache-validator — ETag / Last-Modified drift; W vs S chips; expand entries."
-  echo "  Anomalies:    /anomalies — status, size (2x/10KB), encoding, cache-policy; hub + categories."
-  echo "  Redirects:    /redirects — 3xx chain timeline + hop-to-hop header/cookie Δ; entry Redirect chain card."
-  echo "  Fixture:      upload sample-hars/fixture-audits.har for audit smoke; fixture-redirects.har for redirect chains."
-  echo "  Content-Type: entry detail split when HAR mime is x-unknown but header is real."
-  echo "  cURL:         entry detail has a collapsible cURL Command card — generates curl from request headers/URL, Copy button."
-  echo "  Base64:       non-binary base64 bodies get a Decode base64 toggle on entry detail, entry-diff Content, and /content-search."
-  echo "                (entry-diff intra-line word diff is capped past INTRA_LINE_DIFF_MAX so Show full on long decoded lines won't freeze)."
-  echo "  URL grouping: All URLs (/details?type=url) + diff Only-in-Base/Compare grouped by hostname; diff lists have per-list Filter URLs."
-  echo "  Search content: /content-search — free-text over response bodies; lazy body load; snippet highlights."
-  echo "  Security:     redact toggle omits response bodies; /compare links http(s) only;"
-  echo "                kv-search regex has CPU budget; ?expand= capped at 512 chars."
-  echo "  Build:        Tailwind 4.3.3+ avoids DEP0205 on Node 26; VM uses Node ${NODE_VERSION}."
-  echo "  Optional worker: export NEXT_PUBLIC_HAR_PARSE_WORKER=1 before rebuild."
+  print_feature_hints
   exit 0
 fi
 
@@ -185,24 +194,6 @@ echo "  URL:    http://localhost:${PORT}"
 echo "  Logs:   pm2 logs ${APP_NAME}"
 echo "  Status: pm2 status"
 echo "  Update: bash $APP_DIR/deploy-vm.sh --update"
+echo "  Worker: export NEXT_PUBLIC_HAR_PARSE_WORKER=1 && bash $APP_DIR/deploy-vm.sh --update"
 echo ""
-echo "  CORS:       /cors — Sec-Fetch-Mode gates ACAO; Cookie-only credentials; inventory when clean."
-echo "              Home insight strip shows CORS only on errors/warnings; Tools shows clear."
-echo "  Entry diff: /entry-diff — Headers | Content tabs; path search = pathname only (Match full URL for whole URL); lazy body load on Content tab."
-echo "  Legacy:     /content-diff → ?section=content; /header-diff → ?section=headers"
-echo "  MIME:       /mime-mismatch — extension vs effective Content-Type; unverified toggle."
-echo "  Cache:      /cache-validator — ETag / Last-Modified drift; W vs S chips; expand entries."
-echo "  Anomalies:  /anomalies — status, size (2x/10KB), encoding, cache-policy; hub + categories."
-echo "  Redirects:  /redirects — 3xx chain timeline + hop-to-hop header/cookie Δ; entry Redirect chain card."
-echo "  Fixture:    upload sample-hars/fixture-audits.har for audit smoke; fixture-redirects.har for redirect chains."
-echo "  Content-Type: entry detail split when HAR mime is x-unknown but header is real."
-echo "  cURL:       entry detail has a collapsible cURL Command card — generates curl from request headers/URL, Copy button."
-echo "  Base64:     non-binary base64 bodies get a Decode base64 toggle on entry detail, entry-diff Content, and /content-search."
-echo "              (entry-diff intra-line word diff is capped past INTRA_LINE_DIFF_MAX so Show full on long decoded lines won't freeze)."
-echo "  URL grouping: All URLs (/details?type=url) + diff Only-in-Base/Compare grouped by hostname; diff lists have per-list Filter URLs."
-echo "  Search content: /content-search — free-text over response bodies; lazy body load; snippet highlights."
-echo "  Security:   redact toggle omits response bodies; /compare links http(s) only;"
-echo "              kv-search regex has CPU budget; ?expand= capped at 512 chars."
-echo "  Build:      Tailwind 4.3.3+ avoids DEP0205 on Node 26; VM uses Node ${NODE_VERSION}."
-echo "  Worker:     export NEXT_PUBLIC_HAR_PARSE_WORKER=1 && bash $APP_DIR/deploy-vm.sh --update"
-echo "  See DEPLOYMENT.md for full post-deploy verification checklist."
+print_feature_hints

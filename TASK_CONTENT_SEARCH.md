@@ -43,9 +43,9 @@ Boxes are checked as work lands.
   saving** privacy toggle are searchable (redaction omits bodies). The
   summary line surfaces `entriesWithoutBody` so this is visible.
 - URL state on `/content-search`:
-  `?text=…&url=…&mode=contains|exact|regex&cs=0|1&file=all|<index>&expand=<harFileIndex>:<indexInFile>`.
+  `?text=…&url=…&mode=contains|exact|regex&cs=0|1&decode=0|1&minTime=<ms>&file=all|<index>&expand=<harFileIndex>:<indexInFile>`.
   Defaults are normalised out; `?expand=` capped at 512 chars via
-  `parseExpandParam`.
+  `parseExpandParam`. `minTime=0` (or omitted) = no latency filter.
 - Discovery link: **Content search** pill in the home **Tools** row
   (`app/page.tsx`), next to **Search headers/cookies**. Visible whenever
   ≥ 1 file is loaded — a tool, not a problem detector, so no count badge.
@@ -113,6 +113,16 @@ Boxes are checked as work lands.
   - [x] `npx vitest run` — 25 / 25 suites, 351 / 351 tests green.
   - [x] `npm run build` — green; `/content-search` listed in the route
         table and prerendered as static content.
+
+## Follow-ups landed later
+
+- [x] **Min time filter** — `PageQuery.minTime` / `?minTime=` + **&gt;3s**
+      shortcut; candidates filtered before body load; **Time** column on
+      results; summary notes the active threshold. Deep-linked from
+      `/slow`. See `CHANGELOG.md` [Unreleased] and `spec.md` §4.13 /
+      content-search notes.
+- [x] **Global domain filter** — content-search consumes
+      `useScopedAnalyses()` so the header Domain select applies.
 
 ## Out of scope (for this round)
 

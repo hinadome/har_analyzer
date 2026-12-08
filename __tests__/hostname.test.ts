@@ -4,7 +4,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { hostOf, groupByHostname } from "@/utils/hostname";
+import { hostOf, groupByHostname, listHosts } from "@/utils/hostname";
+import type { EntryRecord, HarAnalysis } from "@/types/har";
 
 describe("hostOf", () => {
   it("extracts host (with port) from a URL", () => {
@@ -42,5 +43,24 @@ describe("groupByHostname", () => {
 
   it("returns an empty array for no items", () => {
     expect(groupByHostname([], (i: { url: string }) => i.url)).toEqual([]);
+  });
+});
+
+describe("listHosts", () => {
+  it("returns empty for no analyses", () => {
+    expect(listHosts([])).toEqual([]);
+  });
+
+  it("counts hosts from entry URLs", () => {
+    const entry = {
+      url: "https://z.example/x",
+    } as EntryRecord;
+    const analysis = {
+      entries: [entry, { ...entry, url: "https://a.example/y" }],
+    } as HarAnalysis;
+    expect(listHosts([analysis]).map((h) => h.host)).toEqual([
+      "a.example",
+      "z.example",
+    ]);
   });
 });

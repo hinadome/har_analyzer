@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useMemo } from "react";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import { PageShell } from "@/components/shell/PageShell";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadingState } from "@/components/shell/LoadingState";
@@ -22,7 +22,7 @@ export default function AnomaliesHubPage() {
 }
 
 function AnomaliesHubContent() {
-  const { analyses, isLoading } = useHarStore();
+  const { analyses, isLoading } = useScopedAnalyses();
 
   const report = useMemo(
     () => (analyses.length > 0 ? analyzeStore(analyses) : null),

@@ -5,7 +5,7 @@ import { useParams, useSearchParams, useRouter, usePathname } from "next/navigat
 import { PageShell } from "@/components/shell/PageShell";
 import { EmptyState } from "@/components/shell/EmptyState";
 import { LoadingState } from "@/components/shell/LoadingState";
-import { useHarStore } from "@/hooks/useHarStore";
+import { useScopedAnalyses } from "@/hooks/useScopedAnalyses";
 import {
   analyzeStore,
   scopedCategorySlice,
@@ -67,7 +67,7 @@ function AnomalyCategoryContent() {
       ? categoryParam
       : null;
 
-  const { analyses, isLoading } = useHarStore();
+  const { analyses, isLoading } = useScopedAnalyses();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();

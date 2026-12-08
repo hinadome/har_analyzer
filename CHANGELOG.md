@@ -4,6 +4,20 @@
 
 ### Added
 
+- **Global domain filter** — sticky header **Domain** select focuses every analysis tool on one request URL host when loaded HARs span ≥2 hosts.
+  - Identity: `hostOf(url)` = `URL.host` (includes port). Helpers in `utils/hostname.ts`: `listHosts`, `entryMatchesHost`, `filterAnalysesByHost`, `recomputeAnalysisAggregates`.
+  - Persistence: `localStorage` key `har_domain_filter` (`utils/domainFilter.ts`); empty = All domains. Synced across routes via `hooks/useDomainFilter.ts` (mem cache + pub-sub).
+  - Application: `hooks/useScopedAnalyses.ts` supplies filtered `analyses` to tool pages while keeping every file slot (stable `fileIndex`) even when a file has **zero** matches for the selected host — aggregates are recomputed from remaining entries. Upload / remove / clear and `/entry/[file]/[index]` use the unfiltered store.
+  - UI: `components/shell/DomainFilterSelect.tsx` in `AppHeader` (hidden when &lt;2 hosts). Home file chips show scoped request counts when a domain is selected.
+- **Slow responses (`/slow`)** — cohort of requests with `entry.time > minMs` (default **3000**).
+  - Pure analyzer `utils/slowRequests.ts`: `analyzeSlowStore`, `classifyBottleneck` (phase ≥50% of DNS→Receive sum → TTFB / Receive / Connect / DNS / SSL / Send; else Mixed / Unknown), `flattenSlowEntries`, `filterByBottleneck`, `countSlowEntries`.
+  - Page UI (`components/slow/SlowPanels.tsx`): configurable threshold, file scope, bottleneck filter, KPIs, paginated table with bottleneck chips; deep links to entry detail, content search (`?minTime=`), and waterfall.
+  - Discovery: home insight chip + Tools badge; `/performance` preview table (top 15 + View all); per-file page **Slow only (&gt;3s)** checkbox and Slow / Waterfall links.
+- **Request waterfall (`/waterfall`)** — single-file wall-clock timeline.
+  - `utils/waterfall.ts` `buildWaterfall`: rows ordered by `startedDateTime`; bar offset from earliest start; segments use `TIMING_PHASES` (DNS → Receive).
+  - UI (`components/waterfall/WaterfallPanels.tsx`): file select, min time, URL contains, row limit (default 200); phase legend; empty state when a file has no matches (e.g. under domain filter).
+  - Multi-file **merged** waterfall remains out of scope.
+- **Content search latency filter** — `/content-search` gains **Min time (ms)** (`?minTime=`) plus a **&gt;3s** shortcut; candidates are pre-filtered before body load. Results table adds a **Time** column (amber when &gt;3s). Summary line notes the active time filter.
 - **Redirect chain analysis** — reconstructs HTTP 3xx → follow-up request flows so you can see how URL, method, headers, and cookies change across hops.
   - Pure analyzer in `utils/redirectAnalysis.ts` (`analyzeStoreRedirects`, `analyzeFileRedirects`, `findChainForEntry`, `resolveRedirectTarget`). Links hops by resolving `response.redirectURL` or the `Location` header (relative → absolute against the request URL), matching the closest unused same-file follow-up within a 10 s window window (method need not match — POST→GET on 302/303 is allowed and flagged). Status **304** is excluded. Chains cap at 20 hops; a last hop that is still 3xx is marked **broken**.
   - `EntryRecord.redirectURL` persisted from HAR `response.redirectURL` in `analyzeHar` (Location header remains the fallback when empty).
@@ -17,7 +31,7 @@
   - **On-demand body loading** — response bodies live under cold IndexedDB keys (store v2), so `app/content-search/page.tsx` only loads bodies for entries that pass the optional `URL contains` pre-filter **and** have a captured body (`hasResponseBody`). Bodies are fetched via `loadEntryBodyAsync` once a search needle is present and cached by `bodyId` across searches (no re-fetch). A "Loading bodies…" indicator shows while fetching.
   - `/content-search` page wires the engine into a URL-driven UI mirroring kv-search: a **Body contains** needle + optional **URL contains** pre-filter (both debounced 200 ms), Mode `<select>` (contains / exact / regex), case-sensitive checkbox, and File scope `<select>` (shown when ≥ 2 files loaded). Paginated results table (50 rows per page) with File · Method · Status · URL · Matches · Timestamp (UTC) columns. Click-to-expand reveals highlighted match snippets with `… ` ellipsis cues and a byte-length note; `?expand=` deep-links and scrolls a row into view. Empty / no-match / regex-error / privacy-redacted fallback states.
   - **Decode base64 toggle** — a `Decode base64` checkbox searches the **decoded UTF-8** of bodies that are base64-encoded text (per-body: bodies that aren't base64 are searched as-is, so turning it on never drops plain-text matches). Decoding happens in the page before the search, so match counts and highlighted snippets reflect the decoded content; the summary reports how many bodies were base64-decoded. Reuses `decodeBase64ToText` from `utils/base64.ts`.
-  - URL state: `?text=&url=&mode=contains|exact|regex&cs=0|1&decode=0|1&file=all|<index>&expand=<harFileIndex>:<indexInFile>` — defaults normalised out, `?expand=` capped at 512 chars via `parseExpandParam`.
+  - URL state: `?text=&url=&mode=contains|exact|regex&cs=0|1&decode=0|1&minTime=<ms>&file=all|<index>&expand=<harFileIndex>:<indexInFile>` — defaults normalised out, `?expand=` capped at 512 chars via `parseExpandParam`. (`minTime` added with the Slow responses work.)
 - **Discovery link** — **Search content** pill added to the home **Tools** row (`app/page.tsx`). Visible whenever ≥ 1 file is loaded (a tool, not a problem detector — no count badge).
 - **Base64 decode toggle for response bodies** — when a **non-binary** body is itself base64-encoded text, a **Decode base64** toggle lets you view/diff the decoded UTF-8 instead of the opaque base64 string.
   - New `utils/base64.ts`: `looksLikeBase64(text)` (conservative detection — whitespace-stripped, length ≥ 16 and a multiple of 4, strict `A–Z a–z 0–9 + /` alphabet with trailing-only `=` padding, and must decode to valid UTF-8 text) and `decodeBase64ToText(text)` (`atob`/`TextDecoder` with a Node `Buffer` fallback for tests; returns `null` for invalid input, non-UTF-8/binary payloads, or control-char-heavy output). The decode check rejects the common false positives (plain JSON, prose, hex, JWT-ish tokens, binary blobs).
@@ -30,7 +44,10 @@
 
 ### Changed
 
-- **Home Tools row order** — tools are now grouped as navigate → search → audit: **Performance overview · Pair diff · Entry diff · Search content · Search headers/cookies · CORS · MIME mismatch · Cache validator · Anomalies · Redirects** (previously CORS and the search tools sat between Pair diff and Entry diff). Conditional visibility is unchanged — Pair diff still requires ≥ 2 files and CORS still requires cross-origin traffic. `README.md` usage step 3 and `spec.md` §3.3 synced to the new order (§3.3 also gains **Search content** and **Redirects**).
+- **`deploy-vm.sh`** — post-install / `--update` hints now cover Domain filter, `/slow`, `/waterfall`, and content-search `minTime` (shared `print_feature_hints`). No new server env vars; Dockerfile / Compose unchanged (client-only features).
+- **Home Tools row order** — navigate → latency → search → audit: **Performance overview · Pair diff · Slow responses · Waterfall · Entry diff · Search content · Search headers/cookies · CORS · MIME mismatch · Cache validator · Anomalies · Redirects**. Slow responses shows a count badge (or **clear**); Waterfall has no badge. Pair diff still requires ≥ 2 files; CORS still requires cross-origin traffic.
+- **Insight strip** — adds a **Slow responses** card when any request exceeds the default 3s threshold (links to `/slow`).
+- **Tool pages use `useScopedAnalyses`** — performance, pair diff, slow, waterfall, content/kv search, CORS, anomalies, MIME mismatch, cache validator, redirects, details, compare, file detail, and entry-diff selection all respect the global domain filter. Entry detail remains on raw `useHarStore` so deep links always resolve.
 - **Tools label** — the response-body search pill reads **Search content** (was "Content search"), aligning with the neighbouring **Search headers/cookies** verb-first phrasing. Route (`/content-search`) and page title ("Content Search") unchanged.
 
 ### Fixed
@@ -41,6 +58,10 @@
 
 ### Tests
 
+- Added `__tests__/slowRequests.test.ts` — threshold gating, bottleneck classification (TTFB / Receive / Mixed / Unknown), store analysis + flatten/filter/count.
+- Added `__tests__/waterfall.test.ts` — wall-clock ordering/offsets, `minMs` + URL filters, row limit, empty analysis.
+- Added `__tests__/domainFilter.test.ts` — `entryMatchesHost` (port-sensitive), `listHosts` union counts, `filterAnalysesByHost` keeps empty file slots and recomputes aggregates.
+- Extended `__tests__/hostname.test.ts` for `listHosts`. Full suite **436** tests across **33** files; `npm run build` lists `/slow` and `/waterfall` as static routes.
 - Added 16 tests in `__tests__/contentSearch.test.ts` (Vitest, node env) — `searchContent` (empty needle, contains occurrence count, case sensitivity, exact-mode whole-body equality, regex match count, invalid regex error), body handling (missing-body skip + count, empty-string body not counted as missing, URL pre-filter case-insensitivity, `filesTouched` across distinct `harFileIndex`), `buildSnippets` (no ranges, snippet-local range rebasing, overlapping-window merge, distant-match separation, snippet cap), and `contentEntryId`. Full suite 351/351 across 25 files; `npm run build` green with `/content-search` prerendered as a static route.
 - Rewrote the `urlMatchesSearch` / `filterUrlsBySearch` suite in `__tests__/contentDiff.test.ts` for the corrected path-vs-full-URL semantics: path mode matches a pathname substring, is case-insensitive, and does **not** surface host-only or query-only needles; a pasted full URL reduces to its pathname; full-URL mode matches host/query/path substrings. 66/66 in that file.
 - Added 16 tests in `__tests__/base64.test.ts` (Vitest, node env) — `decodeBase64ToText` (ASCII, JSON, multi-byte UTF-8, whitespace-chunked input; `null` for non-base64, non-multiple-of-4, binary, and control-char-heavy payloads) and `looksLikeBase64` (positive detection; rejects empty/short/plain-JSON/prose/binary-payload/mid-string-padding; accepts whitespace-chunked base64).

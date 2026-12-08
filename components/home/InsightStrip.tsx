@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatBytes } from "@/utils/harParser";
+import { formatBytes, formatTime } from "@/utils/harParser";
 import { deltaTone, formatDelta, formatPctChange } from "@/utils/perfFormat";
 import type { HomeInsights } from "@/utils/homeInsights";
 import {
@@ -135,6 +135,10 @@ export function InsightStrip({ insights }: InsightStripProps) {
         <AnomaliesInsightCard anomalies={insights.anomalies} />
       )}
 
+      {insights.slow && insights.slow.slowCount > 0 && (
+        <SlowInsightCard slow={insights.slow} />
+      )}
+
       {single && (
         <p className="text-sm text-slate-600 dark:text-slate-500">
           <Link
@@ -249,6 +253,33 @@ function AnomaliesInsightCard({
         </p>
         <p className="text-xs text-slate-600 dark:text-slate-500 mt-0.5">
           {breakdown} — status, size, encoding, or cache headers on the same path
+        </p>
+      </div>
+      <span className="text-sm font-medium shrink-0 text-amber-700 dark:text-amber-400">
+        Review →
+      </span>
+    </Link>
+  );
+}
+
+function SlowInsightCard({
+  slow,
+}: {
+  slow: NonNullable<HomeInsights["slow"]>;
+}) {
+  return (
+    <Link
+      href={`/slow?minTime=${slow.minMs}`}
+      className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50 dark:bg-amber-950/15 px-4 py-3 transition-colors hover:bg-amber-100/70 dark:hover:bg-amber-950/25"
+    >
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+          {slow.slowCount.toLocaleString()} slow response
+          {slow.slowCount === 1 ? "" : "s"} (&gt;{formatTime(slow.minMs)})
+        </p>
+        <p className="text-xs text-slate-600 dark:text-slate-500 mt-0.5">
+          Review bottleneck (TTFB vs transfer vs connection) and open the
+          waterfall
         </p>
       </div>
       <span className="text-sm font-medium shrink-0 text-amber-700 dark:text-amber-400">
