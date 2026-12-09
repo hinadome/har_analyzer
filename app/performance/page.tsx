@@ -23,6 +23,7 @@ import {
   TimingPhaseComparison,
   Histogram,
   ContentTypePerf,
+  DomainPerf,
   CombinedTopN,
 } from "@/components/performance/PerfPanels";
 
@@ -40,7 +41,7 @@ export default function PerformancePage() {
 }
 
 function PerformancePageContent() {
-  const { analyses, isLoading } = useScopedAnalyses();
+  const { analyses, isLoading, domainFilterActive } = useScopedAnalyses();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -85,6 +86,7 @@ function PerformancePageContent() {
       <KpiMatrix analyses={analyses} />
       <TimingPhaseComparison analyses={analyses} />
       <Histogram analyses={analyses} query={q} setQuery={setQuery} />
+      <DomainPerf analyses={analyses} />
       <ContentTypePerf analyses={analyses} />
       <section>
         <div className="flex items-center justify-between gap-3 flex-wrap mb-3">
@@ -115,6 +117,7 @@ function PerformancePageContent() {
             rows={slowRows}
             analyses={analyses}
             minMs={DEFAULT_SLOW_MS}
+            showHost={!domainFilterActive}
           />
         </div>
       </section>

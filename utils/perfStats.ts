@@ -1,5 +1,6 @@
 import type { EntryRecord, HarTimings } from "@/types/har";
 import { stripQuery } from "@/utils/contentDiff";
+import { hostOf } from "@/utils/hostname";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -91,6 +92,14 @@ export type UrlMatchKey = "path" | "full";
 
 export interface ContentTypePerfRow {
   contentType: string;
+  count: number;
+  totalBytes: number;
+  avgTime: number;
+  p95Time: number;
+}
+
+export interface DomainPerfRow {
+  host: string;
   count: number;
   totalBytes: number;
   avgTime: number;
@@ -425,6 +434,45 @@ export function computeContentTypePerf(
       : 0;
     rows.push({
       contentType,
+      count: g.count,
+      totalBytes: g.totalBytes,
+      avgTime: avg,
+      p95Time: percentile(sorted, 95),
+    });
+  }
+  rows.sort((a, b) => b.count - a.count);
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Per domain (request host) aggregation
+// ---------------------------------------------------------------------------
+
+/** Group entries by `hostOf(url)` — same identity as the global Domain filter. */
+export function computeDomainPerf(entries: EntryRecord[]): DomainPerfRow[] {
+  const groups = new Map<
+    string,
+    { count: number; totalBytes: number; times: number[] }
+  >();
+  for (const e of entries) {
+    const host = hostOf(e.url);
+    let g = groups.get(host);
+    if (!g) {
+      g = { count: 0, totalBytes: 0, times: [] };
+      groups.set(host, g);
+    }
+    g.count += 1;
+    g.totalBytes += e.contentSize || 0;
+    g.times.push(e.time || 0);
+  }
+  const rows: DomainPerfRow[] = [];
+  for (const [host, g] of groups) {
+    const sorted = [...g.times].sort((a, b) => a - b);
+    const avg = sorted.length
+      ? sorted.reduce((s, t) => s + t, 0) / sorted.length
+      : 0;
+    rows.push({
+      host,
       count: g.count,
       totalBytes: g.totalBytes,
       avgTime: avg,

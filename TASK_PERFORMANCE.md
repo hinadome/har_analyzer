@@ -59,6 +59,12 @@ Boxes are checked as work lands.
   - [x] **§ Combined slowest / largest top-10** — across all files, each row
         tagged with file name.
 
+- [x] **Follow-up — Per Domain Performance** — `/performance` table above
+      content-type: sticky Domain (`hostOf`), per-file Count · Bytes · Avg ·
+      P95 (`computeDomainPerf`). Hidden when &lt;2 hosts remain (e.g. after
+      global domain filter). Docs: README / CHANGELOG / spec / DEPLOYMENT;
+      `deploy-vm.sh` feature hints.
+
 - [x] **Follow-up — Slow responses preview** — `/performance` embeds a
       Slow (&gt;3s) preview (`SlowPreviewTable`) with bottleneck chips and
       links to `/slow` + `/waterfall`. Full cohort lives on `/slow`

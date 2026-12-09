@@ -85,7 +85,7 @@ export default function SlowPage() {
 }
 
 function SlowPageContent() {
-  const { analyses, isLoading } = useScopedAnalyses();
+  const { analyses, isLoading, domainFilterActive } = useScopedAnalyses();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -138,6 +138,7 @@ function SlowPageContent() {
         analyses={analyses}
         query={q}
         setQuery={setQuery}
+        showHost={!domainFilterActive}
       />
     </PageShell>
   );

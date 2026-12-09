@@ -8,11 +8,13 @@ import {
   computeTimingAvgs,
   computeHistogram,
   computeContentTypePerf,
+  computeDomainPerf,
   TIMING_PHASE_KEYS,
   type HistogramScale,
   type PerfStats,
   type TimingAvgs,
   type ContentTypePerfRow,
+  type DomainPerfRow,
   type HistogramResult,
 } from "@/utils/perfStats";
 import type { HarAnalysis, EntryRecord } from "@/types/har";
@@ -491,6 +493,125 @@ export function ContentTypePerf({ analyses }: { analyses: HarAnalysis[] }) {
                 </tr>
               ))
             )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Section: per-domain performance
+// ---------------------------------------------------------------------------
+
+export function DomainPerf({ analyses }: { analyses: HarAnalysis[] }) {
+  const perFile = useMemo(
+    () =>
+      analyses.map((a) => {
+        const map = new Map<string, DomainPerfRow>();
+        for (const r of computeDomainPerf(a.entries)) map.set(r.host, r);
+        return map;
+      }),
+    [analyses],
+  );
+  const allHosts = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const m of perFile) {
+      for (const [host, row] of m)
+        totals.set(host, (totals.get(host) ?? 0) + row.count);
+    }
+    return [...totals.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([host]) => host);
+  }, [perFile]);
+
+  // Same threshold as the Domain select — one host is not worth a table.
+  if (allHosts.length < 2) return null;
+
+  const thClass =
+    "py-2 px-3 text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider bg-slate-100 dark:bg-slate-900/60";
+  const tdClass =
+    "py-2 px-3 text-sm text-slate-700 dark:text-slate-300 border-t border-slate-200 dark:border-slate-700/50 font-mono";
+
+  return (
+    <section>
+      <h3 className="text-base font-semibold text-slate-800 dark:text-slate-200 mb-3">
+        Per Domain Performance
+      </h3>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+        <table className="w-full border-collapse">
+          <thead>
+            <tr>
+              <th className={`${thClass} text-left sticky left-0 z-10`}>
+                Domain
+              </th>
+              {analyses.map((a, i) => {
+                const c = fileColor(i);
+                return (
+                  <th key={i} className={`${thClass} text-right`} colSpan={4}>
+                    <span className="flex items-center justify-end gap-2">
+                      <span className={`w-2 h-2 rounded-sm ${c.dot}`} />
+                      <span
+                        className="block truncate max-w-[160px] font-mono normal-case"
+                        title={a.fileName}
+                      >
+                        {a.fileName}
+                      </span>
+                    </span>
+                  </th>
+                );
+              })}
+            </tr>
+            <tr>
+              <th
+                className={`${thClass} text-left sticky left-0 z-10`}
+                aria-label="Domain column"
+              >
+                <span className="sr-only">Domain</span>
+              </th>
+              {analyses.map((_, i) => (
+                <Fragment key={i}>
+                  <th className={`${thClass} text-right`}>Count</th>
+                  <th className={`${thClass} text-right`}>Bytes</th>
+                  <th className={`${thClass} text-right`}>Avg</th>
+                  <th className={`${thClass} text-right`}>P95</th>
+                </Fragment>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {allHosts.map((host) => (
+              <tr
+                key={host}
+                className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+              >
+                <td
+                  className="py-2 px-3 text-sm text-slate-700 dark:text-slate-300 border-t border-slate-200 dark:border-slate-700/50 font-mono sticky left-0 bg-white dark:bg-slate-950 z-10"
+                  title={host}
+                >
+                  {host}
+                </td>
+                {perFile.map((m, i) => {
+                  const row = m.get(host);
+                  return (
+                    <Fragment key={i}>
+                      <td className={`${tdClass} text-right`}>
+                        {row ? row.count.toLocaleString() : "—"}
+                      </td>
+                      <td className={`${tdClass} text-right`}>
+                        {row ? formatBytes(row.totalBytes) : "—"}
+                      </td>
+                      <td className={`${tdClass} text-right`}>
+                        {row ? formatTime(row.avgTime) : "—"}
+                      </td>
+                      <td className={`${tdClass} text-right`}>
+                        {row ? formatTime(row.p95Time) : "—"}
+                      </td>
+                    </Fragment>
+                  );
+                })}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

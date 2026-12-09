@@ -475,6 +475,7 @@ Multi-file performance overview that lays every loaded HAR file out side by side
 | KPI matrix                   | One row per file with columns: Total Requests, Avg time, P50, P95, P99, Max time, Total Bytes, Error rate, Wall-clock span. Numeric cells render a proportional bar on a per-column shared scale (max across all files) so cross-file magnitude is visible at a glance.                                                                             |
 | Avg Timing-Phase Comparison  | One stacked bar per file on a shared total-ms axis, segmented by DNS · Connect · SSL · Send · TTFB · Receive (six-color phase palette). Phases < 0.5% share are hidden from the bar but shown in the per-phase grid below. Calculated as `sum(phase_ms across all entries) / n` per file, with HAR `-1` values treated as 0; `blocked` is excluded. |
 | Response-Time Distribution   | 10-bucket histogram. Bucket edges are derived once over the **union** of all files' `entry.time` values so bars are directly comparable. Per-file bars are color-coded with the legend palette. URL-driven Log / Linear toggle.                                                                                                                     |
+| Per Domain Performance       | Same layout as content-type, keyed by `hostOf(url)` (includes port). Analyzer: `computeDomainPerf`. Rows ordered by total count across files. Section omitted when fewer than 2 distinct hosts remain in the scoped analyses.                                                                                                                       |
 | Per Content-Type Performance | Sticky left column lists each unique normalized MIME type across all files. For each file, four columns show Count, Total bytes, Avg time, and P95 time. Rows are ordered by total count across all files.                                                                                                                                          |
 | Combined Top-N               | Two adjacent lists: Slowest 10 entries by `entry.time` and Largest 10 entries by `contentSize`, each computed across **all** loaded files. Each row shows a file color dot, URL, the metric value, and a proportional bar; clicking opens the per-URL compare page.                                                                                 |
 
@@ -747,6 +748,7 @@ Surfaces requests with `entry.time > minMs` (default **3000**). Pure analyzer: `
 
 - `classifyBottleneck(entry)` — phase with ≥50% of the DNS→Receive sum wins (`ttfb` / `receive` / `connect` / `dns` / `ssl` / `send`); else `mixed` / `unknown`.
 - `analyzeSlowStore(analyses, minMs)` — per-file + store totals and bottleneck histogram.
+- Collapsed URL cell: pathname link + muted `hostOf` subline + relative time bar. Host subline omitted when global domain filter is active (`showHost={!domainFilterActive}`). Same pattern on `/performance` Slow preview.
 - URL state: `?file=all|<index>&minTime=<ms>&bn=<kind|&expand=`.
 - Home insight chip when `slowCount > 0`; Tools badge; preview table on `/performance`; file page **Slow only** filter; deep links to `/content-search?minTime=` and `/waterfall`.
 

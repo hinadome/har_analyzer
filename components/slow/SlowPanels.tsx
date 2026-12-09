@@ -5,6 +5,7 @@ import Link from "next/link";
 import StatusBadge from "@/components/StatusBadge";
 import { fileColor } from "@/components/shared/fileColors";
 import { formatTime } from "@/utils/harParser";
+import { hostOf } from "@/utils/hostname";
 import {
   bottleneckLabel,
   type BottleneckKind,
@@ -247,11 +248,14 @@ export function SlowTable({
   analyses,
   query,
   setQuery,
+  showHost = true,
 }: {
   rows: SlowEntry[];
   analyses: HarAnalysis[];
   query: SlowQuery;
   setQuery: (patch: Partial<SlowQuery>) => void;
+  /** When false (global domain filter active), omit the host subline. */
+  showHost?: boolean;
 }) {
   const pageSize = 50;
   const [page, setPage] = useState(1);
@@ -320,6 +324,7 @@ export function SlowTable({
                   analyses={analyses}
                   maxTime={maxTime}
                   expanded={expanded}
+                  showHost={showHost}
                   onToggle={() => setQuery({ expand: expanded ? "" : id })}
                   rowRef={expanded ? expandedRef : undefined}
                 />
@@ -367,6 +372,7 @@ function SlowRow({
   analyses,
   maxTime,
   expanded,
+  showHost,
   onToggle,
   rowRef,
 }: {
@@ -374,12 +380,14 @@ function SlowRow({
   analyses: HarAnalysis[];
   maxTime: number;
   expanded: boolean;
+  showHost: boolean;
   onToggle: () => void;
   rowRef?: React.RefObject<HTMLTableRowElement | null>;
 }) {
   const { entry } = row;
   const color = fileColor(row.fileIndex);
   const fileName = analyses[row.fileIndex]?.fileName ?? "?";
+  const host = hostOf(entry.url);
   let pathName = entry.url;
   try {
     pathName = new URL(entry.url).pathname || "/";
@@ -423,14 +431,19 @@ function SlowRow({
         <td className="py-2 px-3 align-top">
           <StatusBadge code={entry.status} />
         </td>
-        <td className="py-2 px-3 align-top font-mono text-xs truncate max-w-[360px]" title={entry.url}>
+        <td className="py-2 px-3 align-top font-mono text-xs max-w-[360px]" title={entry.url}>
           <Link
             href={`/entry/${row.fileIndex}/${row.entryIndex}`}
             onClick={(e) => e.stopPropagation()}
-            className="text-blue-600 dark:text-blue-400 hover:underline"
+            className="text-blue-600 dark:text-blue-400 hover:underline block truncate"
           >
             {pathName}
           </Link>
+          {showHost && (
+            <p className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-500 truncate">
+              {host}
+            </p>
+          )}
           <div className="mt-1 h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
             <div
               className="h-full rounded-full bg-amber-500"
@@ -516,10 +529,13 @@ export function SlowPreviewTable({
   rows,
   analyses,
   minMs,
+  showHost = true,
 }: {
   rows: SlowEntry[];
   analyses: HarAnalysis[];
   minMs: number;
+  /** When false (global domain filter active), omit the host subline. */
+  showHost?: boolean;
 }) {
   const preview = useMemo(() => rows.slice(0, 15), [rows]);
   if (rows.length === 0) {
@@ -551,6 +567,13 @@ export function SlowPreviewTable({
         <tbody>
           {preview.map((row) => {
             const c = fileColor(row.fileIndex);
+            const host = hostOf(row.entry.url);
+            let pathName = row.entry.url;
+            try {
+              pathName = new URL(row.entry.url).pathname || "/";
+            } catch {
+              /* keep url */
+            }
             return (
               <tr
                 key={slowEntryId(row)}
@@ -564,16 +587,18 @@ export function SlowPreviewTable({
                     </span>
                   </span>
                 </td>
-                <td className="py-2 px-3 font-mono text-xs truncate max-w-[280px]">
+                <td className="py-2 px-3 font-mono text-xs max-w-[280px]" title={row.entry.url}>
                   <Link
                     href={`/entry/${row.fileIndex}/${row.entryIndex}`}
-                    className="text-blue-600 dark:text-blue-400 hover:underline"
-                    title={row.entry.url}
+                    className="text-blue-600 dark:text-blue-400 hover:underline block truncate"
                   >
-                    {row.entry.url.length > 70
-                      ? row.entry.url.slice(0, 70) + "…"
-                      : row.entry.url}
+                    {pathName}
                   </Link>
+                  {showHost && (
+                    <p className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-500 truncate">
+                      {host}
+                    </p>
+                  )}
                 </td>
                 <td className="py-2 px-3 text-right font-mono text-xs text-amber-700 dark:text-amber-400">
                   {formatTime(row.entry.time)}

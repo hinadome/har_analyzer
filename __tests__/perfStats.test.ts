@@ -16,6 +16,7 @@ import {
   computeRegressions,
   computeContentTypePerf,
   computeContentTypeDelta,
+  computeDomainPerf,
   TIMING_PHASE_KEYS,
 } from "@/utils/perfStats";
 import type { EntryRecord } from "@/types/har";
@@ -345,6 +346,52 @@ describe("computeContentTypePerf", () => {
     expect(rows[0].totalBytes).toBe(300);
     expect(rows[1].contentType).toBe("image/png");
     expect(rows[1].count).toBe(1);
+  });
+});
+
+describe("computeDomainPerf", () => {
+  it("aggregates per hostOf and sorts by count desc", () => {
+    const entries = [
+      makeEntry({
+        url: "https://api.example.com/a",
+        time: 10,
+        contentSize: 100,
+      }),
+      makeEntry({
+        url: "https://api.example.com/b",
+        time: 30,
+        contentSize: 200,
+      }),
+      makeEntry({
+        url: "https://cdn.example.com/x.png",
+        time: 500,
+        contentSize: 50_000,
+      }),
+    ];
+    const rows = computeDomainPerf(entries);
+    expect(rows[0].host).toBe("api.example.com");
+    expect(rows[0].count).toBe(2);
+    expect(rows[0].avgTime).toBe(20);
+    expect(rows[0].totalBytes).toBe(300);
+    expect(rows[0].p95Time).toBe(30);
+    expect(rows[1].host).toBe("cdn.example.com");
+    expect(rows[1].count).toBe(1);
+  });
+
+  it("treats hosts with different ports as distinct", () => {
+    const entries = [
+      makeEntry({ url: "http://localhost:3000/a", time: 10 }),
+      makeEntry({ url: "http://localhost/a", time: 20 }),
+      makeEntry({ url: "http://localhost:3000/b", time: 30 }),
+    ];
+    const rows = computeDomainPerf(entries);
+    expect(rows.map((r) => r.host)).toEqual(["localhost:3000", "localhost"]);
+    expect(rows[0].count).toBe(2);
+    expect(rows[1].count).toBe(1);
+  });
+
+  it("returns empty array for empty input", () => {
+    expect(computeDomainPerf([])).toEqual([]);
   });
 });
 

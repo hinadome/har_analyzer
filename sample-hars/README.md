@@ -20,7 +20,7 @@ Single-file fixture for the **Redirects** hub (`/redirects`) and the entry-detai
 node scripts/generate-fixture-redirects.mjs
 ```
 
-Hosts: `https://shop.example`, `https://auth.example` — also useful to smoke the **global Domain** filter (two hosts → header select appears).
+Hosts: `https://shop.example`, `https://auth.example` — also useful to smoke the **global Domain** filter (two hosts → header select appears) and `/performance` **Per Domain Performance** (table shows both hosts; disappears after filtering to one).
 
 | Chain | Hops | What to notice |
 | ----- | ---- | -------------- |
@@ -34,7 +34,7 @@ Hosts: `https://shop.example`, `https://auth.example` — also useful to smoke t
 2. Tools → **Redirects** (badge shows chain / broken count).
 3. Expand the login chain — hop-to-hop Δ shows cookie/header changes.
 4. Open `/entry/0/0` (`/start`) — Redirect chain card + **View in Redirects →**.
-5. (Optional) Header **Domain** → `auth.example` — Redirects / home counts drop to auth-only traffic; switch back to **All domains**.
+5. (Optional) Open `/performance` — confirm **Per Domain Performance** lists both hosts; then header **Domain** → `auth.example` — Redirects / home counts drop to auth-only traffic and the domain table hides; switch back to **All domains**.
 
 Automated coverage: `__tests__/fixtureRedirects.test.ts`.
 

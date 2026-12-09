@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Per Domain Performance** (`/performance`) — table above Per Content-Type: sticky Domain column (`hostOf`), per-file Count · Bytes · Avg · P95. Analyzer `computeDomainPerf` in `utils/perfStats.ts`. Hidden when fewer than 2 hosts remain (e.g. after global domain filter). Smoke notes in `DEPLOYMENT.md` / `sample-hars/README.md`; `deploy-vm.sh` feature hint.
 - **Global domain filter** — sticky header **Domain** select focuses every analysis tool on one request URL host when loaded HARs span ≥2 hosts.
   - Identity: `hostOf(url)` = `URL.host` (includes port). Helpers in `utils/hostname.ts`: `listHosts`, `entryMatchesHost`, `filterAnalysesByHost`, `recomputeAnalysisAggregates`.
   - Persistence: `localStorage` key `har_domain_filter` (`utils/domainFilter.ts`); empty = All domains. Synced across routes via `hooks/useDomainFilter.ts` (mem cache + pub-sub).
@@ -44,7 +45,8 @@
 
 ### Changed
 
-- **`deploy-vm.sh`** — post-install / `--update` hints now cover Domain filter, `/slow`, `/waterfall`, and content-search `minTime` (shared `print_feature_hints`). No new server env vars; Dockerfile / Compose unchanged (client-only features).
+- **Slow responses URL cell** — `/slow` table and `/performance` Slow preview show pathname + muted `hostOf` subline on the collapsed row (relative time bar under both). Host subline is omitted when the global domain filter is active (`showHost={!domainFilterActive}`).
+- **`deploy-vm.sh`** — post-install / `--update` hints now cover Domain filter, `/performance` Per Domain Performance, `/slow`, `/waterfall`, and content-search `minTime` (shared `print_feature_hints`). No new server env vars; Dockerfile / Compose unchanged (client-only features).
 - **Home Tools row order** — navigate → latency → search → audit: **Performance overview · Pair diff · Slow responses · Waterfall · Entry diff · Search content · Search headers/cookies · CORS · MIME mismatch · Cache validator · Anomalies · Redirects**. Slow responses shows a count badge (or **clear**); Waterfall has no badge. Pair diff still requires ≥ 2 files; CORS still requires cross-origin traffic.
 - **Insight strip** — adds a **Slow responses** card when any request exceeds the default 3s threshold (links to `/slow`).
 - **Tool pages use `useScopedAnalyses`** — performance, pair diff, slow, waterfall, content/kv search, CORS, anomalies, MIME mismatch, cache validator, redirects, details, compare, file detail, and entry-diff selection all respect the global domain filter. Entry detail remains on raw `useHarStore` so deep links always resolve.
@@ -58,6 +60,7 @@
 
 ### Tests
 
+- Extended `__tests__/perfStats.test.ts` — `computeDomainPerf` multi-host grouping, avg/p95, port-sensitive hosts, empty input.
 - Added `__tests__/slowRequests.test.ts` — threshold gating, bottleneck classification (TTFB / Receive / Mixed / Unknown), store analysis + flatten/filter/count.
 - Added `__tests__/waterfall.test.ts` — wall-clock ordering/offsets, `minMs` + URL filters, row limit, empty analysis.
 - Added `__tests__/domainFilter.test.ts` — `entryMatchesHost` (port-sensitive), `listHosts` union counts, `filterAnalysesByHost` keeps empty file slots and recomputes aggregates.

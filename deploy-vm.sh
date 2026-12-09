@@ -29,6 +29,7 @@ error() { echo -e "${RED}[ERROR]${NC} $*" >&2; exit 1; }
 # Post-deploy feature hints (client-only routes — no extra server config).
 print_feature_hints() {
   echo "  Domain:       header Domain select (≥2 hosts) — scopes tools; files without host stay empty; LS key har_domain_filter."
+  echo "  Performance:  /performance — Per Domain Performance table (hostOf; Count/Bytes/Avg/P95; hidden when <2 hosts) above content-type."
   echo "  Slow:         /slow — requests >3s (configurable); bottleneck chips; preview on /performance; file Slow only filter."
   echo "  Waterfall:    /waterfall — single-file wall-clock timeline (DNS→Receive segments); minTime / URL / limit filters."
   echo "  CORS:         /cors — Sec-Fetch-Mode gates ACAO; Cookie-only credentials; inventory when clean."
