@@ -54,10 +54,7 @@ function PerformancePageContent() {
     router.replace(`${pathname}?${next.toString()}`, { scroll: false });
   };
 
-  if (isLoading) {
-    return <LoadingState fullScreen message="Loading…" />;
-  }
-
+  // Hooks must run before any early return — reload starts with isLoading=true.
   const slowReport = useMemo(
     () => analyzeSlowStore(analyses, DEFAULT_SLOW_MS),
     [analyses],
@@ -66,6 +63,10 @@ function PerformancePageContent() {
     () => flattenSlowEntries(slowReport),
     [slowReport],
   );
+
+  if (isLoading) {
+    return <LoadingState fullScreen message="Loading…" />;
+  }
 
   if (analyses.length === 0) {
     return (
