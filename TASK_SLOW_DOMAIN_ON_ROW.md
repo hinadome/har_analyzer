@@ -20,3 +20,4 @@ Show the request **domain** on each `/slow` table row without expanding, so mult
 - [x] Render host subline in `SlowRow` URL cell
 - [x] Mirror on preview table (pathname + host, not truncated full URL)
 - [x] Brief README / CHANGELOG note
+- [x] DEPLOYMENT.md + `deploy-vm.sh` + `sample-hars/README.md` smoke/hints (shared with waterfall host-on-row)

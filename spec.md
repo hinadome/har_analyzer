@@ -749,6 +749,7 @@ Surfaces requests with `entry.time > minMs` (default **3000**). Pure analyzer: `
 - `classifyBottleneck(entry)` — phase with ≥50% of the DNS→Receive sum wins (`ttfb` / `receive` / `connect` / `dns` / `ssl` / `send`); else `mixed` / `unknown`.
 - `analyzeSlowStore(analyses, minMs)` — per-file + store totals and bottleneck histogram.
 - Collapsed URL cell: pathname link + muted `hostOf` subline + relative time bar. Host subline omitted when global domain filter is active (`showHost={!domainFilterActive}`). Same pattern on `/performance` Slow preview.
+- Filter bar: shared control style with `/waterfall` (`h-9` / `text-sm` / `rounded-lg`); Min-time shortcuts sit beside the input.
 - URL state: `?file=all|<index>&minTime=<ms>&bn=<kind|&expand=`.
 - Home insight chip when `slowCount > 0`; Tools badge; preview table on `/performance`; file page **Slow only** filter; deep links to `/content-search?minTime=` and `/waterfall`.
 
@@ -757,7 +758,8 @@ Surfaces requests with `entry.time > minMs` (default **3000**). Pure analyzer: `
 Single-file wall-clock timeline (`utils/waterfall.ts` → `buildWaterfall`).
 
 - Rows ordered by `startedDateTime`; bar offset = start − earliest start; segments use `TIMING_PHASES`.
-- Filters: file, `minTime`, URL contains, row limit (default 200).
+- Row label: pathname link + muted `hostOf` subline + duration / start-offset. Host subline omitted when global domain filter is active (`showHost={!domainFilterActive}`).
+- Filters: file, `minTime`, URL contains, row limit (default 200). Filter controls match `/slow` styling (`h-9` / `text-sm` / `rounded-lg`).
 - Multi-file **merged** waterfall remains out of scope (§7).
 
 ---

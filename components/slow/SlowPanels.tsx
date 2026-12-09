@@ -82,42 +82,43 @@ export function FilterBar({
     setQuery({ minMs: Math.round(n) });
   };
 
+  const labelClass =
+    "block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5";
+  const controlClass =
+    "h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500";
+
   return (
     <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4 flex flex-wrap items-end gap-4">
       <div>
-        <label
-          htmlFor="slow-min"
-          className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-        >
+        <label htmlFor="slow-min" className={labelClass}>
           Min time (ms)
         </label>
-        <input
-          id="slow-min"
-          type="number"
-          min={0}
-          step={100}
-          value={minInput}
-          onChange={(e) => setMinInput(e.target.value)}
-          onBlur={commitMin}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commitMin();
-          }}
-          className="w-32 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-500"
-        />
+        <div className="flex items-center gap-2">
+          <input
+            id="slow-min"
+            type="number"
+            min={0}
+            step={100}
+            value={minInput}
+            onChange={(e) => setMinInput(e.target.value)}
+            onBlur={commitMin}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitMin();
+            }}
+            className={`w-32 font-mono ${controlClass}`}
+          />
+          <button
+            type="button"
+            onClick={() => setQuery({ minMs: DEFAULT_SLOW_MS })}
+            className="text-sm text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+          >
+            Reset to 3s
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={() => setQuery({ minMs: DEFAULT_SLOW_MS })}
-        className="text-xs text-blue-600 dark:text-blue-400 hover:underline pb-2.5"
-      >
-        Reset to 3s
-      </button>
       {analyses.length > 1 && (
         <div>
-          <label
-            htmlFor="slow-file"
-            className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-          >
+          <label htmlFor="slow-file" className={labelClass}>
             File
           </label>
           <select
@@ -127,7 +128,7 @@ export function FilterBar({
               const v = e.target.value;
               setQuery({ file: v === "all" ? "all" : Number(v) });
             }}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-2 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500 max-w-[240px]"
+            className={`max-w-[240px] ${controlClass}`}
           >
             <option value="all">All files ({analyses.length})</option>
             {analyses.map((a, i) => (
@@ -139,10 +140,7 @@ export function FilterBar({
         </div>
       )}
       <div>
-        <label
-          htmlFor="slow-bn"
-          className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-        >
+        <label htmlFor="slow-bn" className={labelClass}>
           Bottleneck
         </label>
         <select
@@ -153,7 +151,7 @@ export function FilterBar({
               bottleneck: e.target.value as BottleneckKind | "all",
             })
           }
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-2 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-blue-500"
+          className={controlClass}
         >
           {BOTTLENECK_OPTIONS.map((k) => (
             <option key={k} value={k}>
@@ -163,19 +161,19 @@ export function FilterBar({
           ))}
         </select>
       </div>
-      <div className="ml-auto flex flex-wrap gap-2 pb-1">
+      <div className="ml-auto flex flex-wrap items-center gap-3 min-h-9">
         <Link
           href={`/content-search?minTime=${query.minMs}${
             query.file === "all" ? "" : `&file=${query.file}`
           }`}
-          className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+          className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
         >
           Search bodies of slow →
         </Link>
         {query.file !== "all" && (
           <Link
             href={`/waterfall?file=${query.file}&minTime=${query.minMs}`}
-            className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+            className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
           >
             Waterfall →
           </Link>

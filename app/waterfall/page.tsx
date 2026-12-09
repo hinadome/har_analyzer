@@ -79,7 +79,7 @@ export default function WaterfallPage() {
 }
 
 function WaterfallPageContent() {
-  const { analyses, isLoading } = useScopedAnalyses();
+  const { analyses, isLoading, domainFilterActive } = useScopedAnalyses();
   const sp = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -126,7 +126,7 @@ function WaterfallPageContent() {
       <PageTitle model={model} />
       <FilterBar analyses={analyses} query={q} setQuery={setQuery} />
       <PhaseLegend />
-      <WaterfallChart model={model} />
+      <WaterfallChart model={model} showHost={!domainFilterActive} />
     </PageShell>
   );
 }

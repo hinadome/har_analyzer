@@ -5,6 +5,7 @@ import Link from "next/link";
 import StatusBadge from "@/components/StatusBadge";
 import { TIMING_PHASES } from "@/components/timingPhases";
 import { formatTime } from "@/utils/harParser";
+import { hostOf } from "@/utils/hostname";
 import { bottleneckLabel } from "@/utils/slowRequests";
 import type { WaterfallModel, WaterfallRow } from "@/utils/waterfall";
 import type { HarAnalysis } from "@/types/har";
@@ -79,20 +80,22 @@ export function FilterBar({
     setQuery({ minMs: Math.round(n) });
   };
 
+  const labelClass =
+    "block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5";
+  const controlClass =
+    "h-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 text-sm text-slate-800 dark:text-slate-200 focus:outline-none focus:border-blue-500";
+
   return (
     <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4 flex flex-wrap items-end gap-4">
       <div>
-        <label
-          htmlFor="wf-file"
-          className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-        >
+        <label htmlFor="wf-file" className={labelClass}>
           File
         </label>
         <select
           id="wf-file"
           value={query.file}
           onChange={(e) => setQuery({ file: Number(e.target.value) })}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-2 text-xs max-w-[260px] focus:outline-none focus:border-blue-500"
+          className={`max-w-[260px] ${controlClass}`}
         >
           {analyses.map((a, i) => (
             <option key={i} value={i}>
@@ -102,39 +105,35 @@ export function FilterBar({
         </select>
       </div>
       <div>
-        <label
-          htmlFor="wf-min"
-          className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-        >
+        <label htmlFor="wf-min" className={labelClass}>
           Min time (ms)
         </label>
-        <input
-          id="wf-min"
-          type="number"
-          min={0}
-          step={100}
-          placeholder="0 = all"
-          value={minInput}
-          onChange={(e) => setMinInput(e.target.value)}
-          onBlur={commitMin}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commitMin();
-          }}
-          className="w-32 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-500"
-        />
+        <div className="flex items-center gap-2">
+          <input
+            id="wf-min"
+            type="number"
+            min={0}
+            step={100}
+            placeholder="0 = all"
+            value={minInput}
+            onChange={(e) => setMinInput(e.target.value)}
+            onBlur={commitMin}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") commitMin();
+            }}
+            className={`w-32 font-mono ${controlClass}`}
+          />
+          <button
+            type="button"
+            onClick={() => setQuery({ minMs: 3000 })}
+            className="text-sm text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+          >
+            Slow only (&gt;3s)
+          </button>
+        </div>
       </div>
-      <button
-        type="button"
-        onClick={() => setQuery({ minMs: 3000 })}
-        className="text-xs text-blue-600 dark:text-blue-400 hover:underline pb-2.5"
-      >
-        Slow only (&gt;3s)
-      </button>
       <div className="min-w-[200px] flex-1">
-        <label
-          htmlFor="wf-url"
-          className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-        >
+        <label htmlFor="wf-url" className={labelClass}>
           URL contains
         </label>
         <input
@@ -143,21 +142,18 @@ export function FilterBar({
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
           placeholder="/api, cdn…"
-          className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:border-blue-500"
+          className={`w-full font-mono ${controlClass}`}
         />
       </div>
       <div>
-        <label
-          htmlFor="wf-limit"
-          className="block text-xs uppercase tracking-wider text-slate-600 dark:text-slate-500 mb-1.5"
-        >
+        <label htmlFor="wf-limit" className={labelClass}>
           Row limit
         </label>
         <select
           id="wf-limit"
           value={query.limit}
           onChange={(e) => setQuery({ limit: Number(e.target.value) })}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md px-2 py-2 text-xs focus:outline-none focus:border-blue-500"
+          className={controlClass}
         >
           {[50, 100, 200, 500].map((n) => (
             <option key={n} value={n}>
@@ -169,7 +165,7 @@ export function FilterBar({
       {query.minMs > 0 && (
         <Link
           href={`/slow?file=${query.file}&minTime=${query.minMs}`}
-          className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline pb-2.5"
+          className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline min-h-9 inline-flex items-center"
         >
           Slow list →
         </Link>
@@ -191,7 +187,14 @@ export function PhaseLegend() {
   );
 }
 
-export function WaterfallChart({ model }: { model: WaterfallModel }) {
+export function WaterfallChart({
+  model,
+  showHost = true,
+}: {
+  model: WaterfallModel;
+  /** When false (global domain filter active), omit the host subline. */
+  showHost?: boolean;
+}) {
   const ticks = useMemo(() => buildTicks(model.spanMs), [model.spanMs]);
 
   if (model.rows.length === 0) {
@@ -235,6 +238,7 @@ export function WaterfallChart({ model }: { model: WaterfallModel }) {
               row={row}
               fileIndex={model.fileIndex}
               spanMs={model.spanMs}
+              showHost={showHost}
             />
           ))}
         </div>
@@ -252,14 +256,17 @@ function WaterfallRowView({
   row,
   fileIndex,
   spanMs,
+  showHost,
 }: {
   row: WaterfallRow;
   fileIndex: number;
   spanMs: number;
+  showHost: boolean;
 }) {
   const leftPct = (row.startOffsetMs / spanMs) * 100;
   const widthPct = Math.max(0.15, (row.durationMs / spanMs) * 100);
   const phaseTotal = row.phases.reduce((s, p) => s + p.durationMs, 0) || 1;
+  const host = hostOf(row.entry.url);
   let pathName = row.entry.url;
   try {
     pathName = new URL(row.entry.url).pathname || "/";
@@ -286,13 +293,24 @@ function WaterfallRowView({
         >
           {pathName}
         </Link>
+        {showHost && (
+          <p className="mt-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-500 truncate">
+            {host}
+          </p>
+        )}
         <p className="text-[10px] font-mono text-slate-500 mt-0.5">
           {formatTime(row.durationMs)} · +{formatTime(row.startOffsetMs)}
         </p>
       </div>
-      <div className="relative h-[52px] border-l border-slate-200 dark:border-slate-700 px-0">
+      <div
+        className={`relative border-l border-slate-200 dark:border-slate-700 px-0 ${
+          showHost ? "h-[68px]" : "h-[52px]"
+        }`}
+      >
         <div
-          className="absolute top-3 h-5 rounded-sm overflow-hidden flex shadow-sm"
+          className={`absolute h-5 rounded-sm overflow-hidden flex shadow-sm ${
+            showHost ? "top-5" : "top-3"
+          }`}
           style={{
             left: `${leftPct}%`,
             width: `${widthPct}%`,
